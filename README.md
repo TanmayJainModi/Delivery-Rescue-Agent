@@ -1,0 +1,105 @@
+# Dellivery NDR Rescue
+
+When a delivery fails, this agent messages the customer in their own language, agrees a fix, and saves it in Dellivery's parcel system (the TMS). It saves each fix once, and only after a clear yes.
+
+It writes English, Hindi, Hinglish, Tamil and Tamil in English letters. Customers can change the day or address, pay online instead of cash, return the parcel, or stop all messages. Staff see every chat and can take over at any time.
+
+## Try it
+
+Live site: **LIVE_LINK**
+
+| Page | What to do there |
+|---|---|
+| `/practice` | Play the customer. Each chat uses a new practice parcel in the TMS sandbox |
+| `/break` | Lose a TMS reply, say yes twice, or take the TMS down, then count the bookings |
+| `/ops` | The staff dashboard. The password is in our submission, not in this repo |
+
+No real customer is ever contacted.
+
+## How it works
+
+```mermaid
+flowchart LR
+    C[Customer writes] --> S{Asks us to stop?}
+    S -- yes --> X[Block, tell the TMS, stay silent]
+    S -- no --> M[Hide private details]
+    M --> L[AI fills in a form]
+    L --> D[Our code checks the facts<br>and picks a prepared reply]
+    D -- something is missing --> C
+    D -- plan complete --> P[Repeat the whole plan]
+    P -- clear yes --> T[Save in the TMS<br>with one request number]
+    T --> R[Done!]
+    D -- needs a person --> O[Staff dashboard]
+```
+
+- **The AI only reads.** It never writes to a customer and can't book or promise anything.
+- **Private details stay with us.** Phone numbers and addresses become labels such as `[ADDRESS_1]` before the AI sees a message. This works by rules, so an oddly written address can still slip through.
+- **No double booking.** The decision is stored before we call the TMS, and every retry carries the same request number. This also holds after a crash or a lost reply.
+- **"Done!" means done.** It is sent only after the TMS confirms.
+- **The agent knows when to stop asking.** If a question gets no useful answer twice, a person takes over.
+
+## Results
+
+| Test | First run | Now |
+|---|---|---|
+| The client's 300 sample chats | 299 | **300** |
+| 25 chats written by a different AI | 14 | **23** |
+| 79 chats we wrote but kept unseen until our fixes were done | 75 | **79** |
+
+- In the latest runs, no reply promised money and no private detail reached the AI.
+- When the app was killed in the middle of a booking, the parcel was still booked only once.
+- 587 automated tests pass.
+- The AI costs about Rs 0.11 per rescued parcel. The client's limit is Rs 10.
+
+Details, including what still fails: [docs/test_results.md](docs/test_results.md).
+
+## Run it yourself
+
+You need Python 3.14, Node 22 and Docker.
+
+```bash
+cp .env.example .env        # then add a TMS key and at least one AI key
+docker compose up -d        # the database
+
+cd frontend && npm ci && npm run build && cd ..
+
+python -m venv .venv
+.venv/Scripts/activate      # on Mac or Linux: source .venv/bin/activate
+cd backend
+pip install -r requirements.txt
+uvicorn app.asgi:app        # open http://127.0.0.1:8000
+```
+
+Set `OPS_PASSWORD` to switch on the dashboard. Get a TMS sandbox key with `POST /v1/sandbox/tenants` on the sandbox address.
+
+Run the automated tests from `backend` with `pytest`. They use a pretend TMS and a pretend AI, so they need no keys. The chat tests in `scripts/evaluate.py` use the real AI. Its 300 sample chats come from the client's pack, which is not in this repo.
+
+## Put it online
+
+The `Dockerfile` builds the website and runs everything as one service. Add a PostgreSQL database and set the variables from `.env.example`.
+
+**Run exactly one copy.** The order of messages in a chat and the TMS limit of 30 requests a minute are tracked in memory.
+
+## For automated tests
+
+```
+POST /api/eval/conversations
+     {"awb": "...", "tms_api_key": "..."}
+
+POST /api/eval/conversations/{conversation_id}/messages
+     {"text": "kal shaam ko bhej do"}
+```
+
+A reply is returned only after every TMS update it needs has finished. Updates use the TMS key from the request.
+
+## Where things are
+
+| Folder | What it holds |
+|---|---|
+| `backend/app/understand` | Finding STOP, hiding private details, reading the message with AI |
+| `backend/app/decide.py` | The rules that choose what happens next |
+| `backend/app/tms` | Talking to the TMS: limits, retries, saving once |
+| `backend/app/ops.py`, `frontend/src/ops` | The staff dashboard |
+| `backend/tests`, `backend/scripts` | Automated tests and chat tests |
+
+More to read: [discovery notes](docs/discovery.md), [every reply rule](docs/message_rules.md), [decisions and known gaps](docs/decisions_and_gaps.md).

@@ -1,0 +1,11 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+*.db
+node_modules/
+dist/
+*.zip
+# The client's files are not ours to publish
+*dellivery_pack*/
+Challenges.txt

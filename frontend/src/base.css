@@ -1,0 +1,20 @@
+/* Shared by every page. Pine and white, with marigold for the one thing that matters. */
+@view-transition { navigation: auto; }
+:root {
+  --ink: #0d2b2a; --soft: #536765; --rule: #d6dfdd; --mist: #eef3f2; --paper: #fff;
+  --pine: #0b5a50; --pine-dark: #0a3835; --sun: #ffb629; --sun-soft: #ffe9b8; --rose: #b3263f; --rose-soft: #fbe4e8;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --font: "Anek Latin Variable", "Anek Devanagari Variable", "Anek Tamil Variable", "Nirmala UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+body { font: 17px/1.5 var(--font); color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; border: 0; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--pine); outline-offset: 3px; }
+::selection { background: var(--sun); color: var(--ink); }
+.error { padding: 10px 16px; border-radius: 10px; background: var(--rose-soft); color: #8c1a30; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+  @view-transition { navigation: none; }
+}
