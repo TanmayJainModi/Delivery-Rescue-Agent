@@ -102,4 +102,4 @@ A reply is returned only after every TMS update it needs has finished. Updates u
 | `backend/app/ops.py`, `frontend/src/ops` | The staff dashboard |
 | `backend/tests`, `backend/scripts` | Automated tests and chat tests |
 
-More to read: [discovery notes](docs/discovery.md), [every reply rule](docs/message_rules.md), [decisions and known gaps](docs/decisions_and_gaps.md).
+More to read: [architecture](ARCHITECTURE.md), [discovery notes](docs/discovery.md), [every reply rule](docs/message_rules.md), [decisions and known gaps](docs/decisions_and_gaps.md).
