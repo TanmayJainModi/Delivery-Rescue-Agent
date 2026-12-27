@@ -90,6 +90,7 @@ First messages are written in advance and chosen by reason code. The pack has on
 
 ### 8. The graders' test doors (Stage 10)
 
+- **There are two TMS sandboxes, and they refuse each other's keys:** the one in the challenge text and an older address our own key comes from. The test doors try the challenge's address first, then ours, and keep each chat on the system that accepted its key.
 - **Many chats at once on one TMS key can be slow.** The TMS allows 30 requests a minute per key, and a full chat needs about 5 to 7. In our check, four chats at the same time made one answer wait 57 seconds. One at a time, answers took about 1 second. If the graders' program gives up early, that test would fail.
 - **A restart in the middle of a test ends that chat,** because we don't store the key. The program gets a clear error and can start again. An update cut off at that moment is finished only when the same key comes back.
 - **Anyone can use the practice and "Try to break it" pages.** Each run uses our AI budget and our TMS limit of 30 requests a minute. Only one "break it" run is allowed at a time. Turn `DEMO_PAGE` off after grading.
@@ -97,6 +98,8 @@ First messages are written in advance and chosen by reason code. The pack has on
 - **The doors have no password,** because the brief fixes the format. A new chat needs a working TMS key, but anyone with one can use up our AI budget. Turn `EVAL_DOORS` off after grading.
 
 ### 9. Others
+- **WhatsApp is for demos only.** It uses Twilio's test number, starts a practice parcel when someone writes, and is off until the Twilio keys are set. People must first send Twilio's join code. Twilio handles "stop" itself, so our own opt-out may not see it there.
+- WhatsApp phone numbers are stored in our own database so we can answer. They are not logged or shown to the AI.
 - STOP covers all of a customer's parcels. Legal has not confirmed this.
 - Postgres works with the whole app: all automated tests pass on it, and 40 customers writing at once were handled correctly. It has only been tried on our own computer, not yet with a hosting service.
 - The Hindi, Hinglish, Tamil and Tamil-in-English-letters first messages have not been checked by a native reader.

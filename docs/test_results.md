@@ -70,7 +70,7 @@ Not included: GST, hosting, WhatsApp message fees and staff time. The AI price i
 | App killed before the TMS did anything | The same |
 | First reply to every update lost, on the real sandbox | 4 of 4 chats right, each update saved once |
 | The "Try to break it" page on the real sandbox: lost reply, two yeses at once, TMS down 3 times | One booking each time |
-| TMS errors, slow or damaged replies, too many requests | Covered by the 634 automated tests, all passing |
+| TMS errors, slow or damaged replies, too many requests | Covered by the 646 automated tests, all passing |
 | Main AI unavailable | Gemini got 6 of 6 memory chats right, Groq 3 of 3. This was only a small check |
 
 ## What still fails

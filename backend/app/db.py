@@ -8,7 +8,7 @@ class Base(DeclarativeBase):
 
 def make_session_factory(url: str) -> sessionmaker:
     """Connect to the database and create any missing tables."""
-    from . import models  # noqa: F401  (registers the tables)
+    from . import models, whatsapp  # noqa: F401  (registers the tables)
     from .tms import writes  # noqa: F401
 
     # Hosting services give "postgres://" or "postgresql://", which would pick a driver we don't have

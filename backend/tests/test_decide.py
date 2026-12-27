@@ -537,3 +537,22 @@ def test_a_new_house_number_keeps_the_street():
     draft = {"fixing_address": True, "line1": "19 Park Street", "landmark": "FC Road", "pincode": "411001", "city": "Pune"}
     result = decide("confirm", draft, {"ADDRESS_1": "91"}, intents=["fix_address"], address=["ADDRESS_1"])
     assert result.draft["line1"] == "91 Park Street"
+
+
+def test_two_hellos_do_not_use_up_the_customers_answers():
+    first = decide("ask_slot", intents=["greeting"])
+    second = decide("ask_slot", first.draft, intents=["greeting"])
+    assert len(second.lines) == 2  # hello, and what we need
+    yes = decide("ask_slot", second.draft, intents=["yes"])
+    text = "\n".join(yes.lines)
+    assert "still here" not in text and not text.rstrip().endswith(":") and not yes.flag
+
+
+def test_never_choose_one_without_choices():
+    draft = {}
+    for _ in range(4):
+        result = decide("ask_slot", draft, intents=["yes"])
+        draft = result.draft
+        assert not "\n".join(result.lines).rstrip().endswith("choose one:")
+        if result.asked != "ask_slot":
+            break

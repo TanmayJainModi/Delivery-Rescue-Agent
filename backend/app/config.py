@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     # To show the AI cost in rupees
     usd_inr: float = 90
 
+    # Practice chats on WhatsApp through Twilio's test number. Empty: off
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+
     # Collect failures and send first messages in the background
     run_workers: bool = False
     # Public page that lists chats and starts test ones. Keep off with real customers.

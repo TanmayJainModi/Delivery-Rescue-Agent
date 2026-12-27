@@ -24,6 +24,7 @@ from .models import Conversation, Message, as_utc
 from .ops import create_ops_api
 from .tms import Priority, TmsClient, TmsError
 from .understand.llm import BackupReader, GeminiReader, make_reader
+from .whatsapp import WhatsApp
 
 # Some Windows setups label .js files as plain text, and browsers then refuse to run them.
 mimetypes.add_type("text/javascript", ".js")
@@ -47,7 +48,7 @@ class BreakIt(BaseModel):
 
 def create_app(settings: Settings = default_settings, client: TmsClient | None = None,
                reader: GeminiReader | BackupReader | None = None,
-               break_transport=None) -> FastAPI:
+               break_transport=None, whatsapp_transport=None) -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     sessions = make_session_factory(settings.database_url)
     client = client or TmsClient(settings.tms_api_key, settings.tms_base_url)
@@ -70,10 +71,13 @@ def create_app(settings: Settings = default_settings, client: TmsClient | None =
                              daemon=True).start()
             threading.Thread(target=first_contact.run, daemon=True, args=(
                 stop, settings.message_start_hour, settings.message_end_hour)).start()
+        if app.state.whatsapp:
+            threading.Thread(target=app.state.whatsapp.run, args=(stop,), daemon=True).start()
         yield
         stop.set()
 
     app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan)
+    app.state.whatsapp = None
 
     @app.get("/api/health")
     def health():
@@ -127,6 +131,11 @@ def create_app(settings: Settings = default_settings, client: TmsClient | None =
             except TmsError as exc:
                 raise HTTPException(502, "The TMS is not answering. Please try again.") from exc
             return chat_id, event["awb"]
+
+        if settings.twilio_account_sid and settings.twilio_auth_token:
+            app.state.whatsapp = WhatsApp(sessions, accounts, settings, lambda: start(NewTestChat(
+                reason_code="CUSTOMER_NOT_REACHABLE", language="en"))[0], whatsapp_transport)
+            app.include_router(app.state.whatsapp.api())
 
         breaking = threading.Lock()
 

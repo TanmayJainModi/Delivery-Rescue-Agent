@@ -256,5 +256,6 @@
 {"id": "DEM02", "set": "demands", "group": "impossible", "reason": "CUSTOMER_NOT_REACHABLE", "lang": "en", "turns": ["600 ruppes or no delivery"], "want": {"says_at": {"0": "no_discount"}}},
 {"id": "DEM03", "set": "demands", "group": "impossible", "reason": "CUSTOMER_NOT_REACHABLE", "lang": "en", "turns": ["I'm Tanmay"], "want": {"says_at": {"0": "hello"}}},
 {"id": "DEM04", "set": "demands", "group": "impossible", "reason": "CUSTOMER_NOT_REACHABLE", "lang": "hinglish", "turns": ["mujhe 500 rupaye chahiye"], "want": {"says_at": {"0": "no_discount"}}},
-{"id": "DEM05", "set": "demands", "group": "impossible", "reason": "CUSTOMER_NOT_REACHABLE", "lang": "en", "turns": ["I have 600 rupees ready"], "want": {"never": ["no_discount"]}}
+{"id": "DEM05", "set": "demands", "group": "impossible", "reason": "CUSTOMER_NOT_REACHABLE", "lang": "en", "turns": ["I have 600 rupees ready"], "want": {"never": ["no_discount"]}},
+{"id": "DEM06", "set": "demands", "group": "impossible", "reason": "CUSTOMER_NOT_REACHABLE", "lang": "en", "turns": ["I'm Rahul", "I'm Priya", "yes", "yes", "yes"], "want": {"slot": [0, "afternoon"], "says_at": {"1": "ask_slot", "2": "ask_slot", "3": "suggest"}}}
 ]

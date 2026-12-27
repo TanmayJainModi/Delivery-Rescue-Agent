@@ -155,16 +155,18 @@ class Decider:
         if (decision.asked != self.asked or decision.asked in ("agreed", "confirm", "ask_pincode") or not self.question
                 or _known(draft) != known or intents & {"confused", "no_pincode", "language_problem"}):
             draft.pop("same", None)
+            draft.pop("chatting", None)
+            return decision
+        if intents & NOT_AN_ANSWER:  # small talk is not a failed answer, so it has its own count
+            draft["chatting"] = draft.get("chatting", 0) + 1
+            if draft["chatting"] >= (2 if "question" in intents else 3) and (len(decision.lines) > 1 or "question" in intents):
+                decision.lines.remove(self.question)
             return decision
         draft["same"] = draft.get("same", 0) + 1
         if draft["same"] >= 2:
-            if intents & NOT_AN_ANSWER:
-                if len(decision.lines) > 1 or "question" in intents:
-                    decision.lines.remove(self.question)
-            else:
-                decision.lines = [line for line in decision.lines if line != self.question]
-                decision.lines.append(self.text["stuck" if draft["same"] == 2 else "still_here"])
-                decision.flag = decision.flag or STUCK
+            decision.lines = [line for line in decision.lines if line not in (self.question, self.text["choose"])]
+            decision.lines.append(self.text["stuck" if draft["same"] == 2 else "still_here"])
+            decision.flag = decision.flag or STUCK
         return decision
 
     def remind(self) -> Decision:

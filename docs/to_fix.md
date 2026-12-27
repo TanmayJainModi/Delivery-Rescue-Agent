@@ -2,6 +2,15 @@
 
 Found by testing by hand. Tick each one when it is fixed **and** has a test.
 
+## Fixed: two hellos broke the next answer
+
+Found on 27 December 2026 at 10:57 pm (practice chat, Rahul).
+
+- [x] **"I'm Rahul", "I'm Priya", then "yes" gets "Sure! Please choose one:" with nothing to choose from.**
+  - Should: ask for the day again. After another "yes", offer our earliest time.
+  - Cause: the rule "never ask the same question a third time" (`_not_again` in `backend/app/decide.py`) also counts replies to a greeting. The customer's first real answer was then treated as the third failed try, and only the question was removed, not the line before it.
+- [x] **After a second hello, the agent says only "Hello!"** and does not say what it needs.
+
 ## Fixed: demands for money without the word "discount"
 
 Found on 27 December 2026 at 10:46 pm (practice chat, Ishita). Nothing was promised or booked, but the replies were wrong.
