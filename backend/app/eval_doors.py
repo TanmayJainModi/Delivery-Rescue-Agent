@@ -10,7 +10,7 @@ from .collector import save_event
 from .config import Settings
 from .models import Conversation, Message, Ndr
 from .save_plan import PENDING
-from .tms import Priority, TmsAuthError, TmsClient, TmsError, TmsRejected
+from .tms import Priority, TmsAuthError, TmsClient, TmsError, TmsRejected, account_id
 
 
 class Start(BaseModel):
@@ -27,15 +27,8 @@ def create_eval_api(sessions: sessionmaker, accounts: Accounts, settings: Settin
 
     @api.post("")
     def start(body: Start):
-        client = TmsClient(body.tms_api_key, settings.tms_base_url)
-        account = accounts.get(client.account)
-        if account:
-            client.close()
-        else:
-            account = accounts.connect(client)
         try:
-            events = account.client.get_ndrs_for(body.awb)
-            account = accounts.add(account)  # the TMS accepted the key
+            account, events = _open(body)
             if not events:
                 raise HTTPException(404, "No failed delivery found for this awb")
             newest = max(events, key=lambda e: str(e.get("attempted_at")))
@@ -58,6 +51,27 @@ def create_eval_api(sessions: sessionmaker, accounts: Accounts, settings: Settin
             sent = db.scalars(select(Message.text).where(Message.conversation_id == chat_id)
                               .order_by(Message.id)).all()
         return {"conversation_id": chat_id, "messages": [{"text": text} for text in sent]}
+
+    def _open(body: Start) -> tuple[Account, list[dict]]:
+        """Finds which TMS knows this key, and the parcel's failed deliveries there."""
+        known = accounts.get(account_id(body.tms_api_key))
+        if known:
+            return known, known.client.get_ndrs_for(body.awb)
+        places = list(dict.fromkeys(url for url in (settings.eval_tms_url, settings.tms_base_url) if url))
+        for url in places:
+            client = TmsClient(body.tms_api_key, url)
+            try:
+                events = client.get_ndrs_for(body.awb)
+            except TmsAuthError:
+                client.close()
+                if url == places[-1]:
+                    raise
+            except Exception:
+                client.close()
+                raise
+            else:
+                return accounts.add(accounts.connect(client)), events
+        raise TmsAuthError("No TMS address is set")
 
     @api.post("/{conversation_id}/messages")
     def customer_writes(conversation_id: str, body: CustomerMessage):

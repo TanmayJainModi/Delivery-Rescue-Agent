@@ -53,9 +53,9 @@ CUSTOMERS = [
 logging.getLogger("httpx").setLevel(logging.WARNING)
 settings = Settings()
 # Print nothing about the key: it is a login
-key = httpx.post(f"{settings.tms_base_url}/v1/sandbox/tenants", json={"name": "door check"},
+key = httpx.post(f"{settings.eval_tms_url}/v1/sandbox/tenants", json={"name": "door check"},
                  timeout=30).raise_for_status().json()["api_key"]
-tms = TmsClient(key, settings.tms_base_url)
+tms = TmsClient(key, settings.eval_tms_url)
 if len(sys.argv) > 1:
     web = httpx.Client(base_url=sys.argv[1], timeout=120)
 else:

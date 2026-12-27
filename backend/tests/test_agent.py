@@ -374,3 +374,18 @@ def test_a_helper_is_not_a_wrong_person():
     ("tomorrow evening", False), ("haan evening mat bhejna", False)])
 def test_a_yes_with_details(text, yes):
     assert (bool(YES_WORD.search(text)) and not BUT.search(text)) == yes
+
+
+@pytest.mark.parametrize("intent", ["unclear", "off_topic", "greeting", "no", "yes"])
+def test_a_demand_for_money_gets_a_clear_no(agent, reader, chat, tms, intent):
+    reader.next = form(intents=[intent])
+    reply = agent.handle(chat, "600 ruppes or no delivery")[0]
+    assert "can't offer a discount or refund" in reply and reply.endswith("?")
+    assert tms.shipment("A0")["timeline"] == []
+
+
+@pytest.mark.parametrize("intent", ["unclear", "wrong_person"])
+def test_an_introduction_gets_a_hello(agent, reader, chat, intent):
+    reader.next = form(intents=[intent])
+    reply = " ".join(agent.handle(chat, "I'm Tanmay"))
+    assert reply.startswith("Hello!") and "didn't understand" not in reply and "house number" in reply

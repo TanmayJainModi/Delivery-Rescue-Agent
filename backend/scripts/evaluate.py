@@ -272,7 +272,7 @@ def table(title, chats, key):
 
 def main():
     args = argparse.ArgumentParser()
-    args.add_argument("--set", choices=["samples", "new", "history", "final", "confused", "final2", "everyday", "final3", "closing", "final4", "after", "final5", "difficult", "final6", "external"],
+    args.add_argument("--set", choices=["samples", "new", "history", "final", "confused", "final2", "everyday", "final3", "closing", "final4", "after", "final5", "difficult", "final6", "demands", "external"],
                       help="just one of them")
     args.add_argument("--only", help="chat ids, separated by commas")
     args.add_argument("--show", action="store_true", help="print the chats")
@@ -285,7 +285,7 @@ def main():
                         "gemini": (GeminiReader, settings.gemini_api_key, settings.llm_model),
                         "groq": (GroqReader, settings.groq_api_key, settings.groq_model)}[options.llm]
     started, failed = time.monotonic(), 0
-    for name, chats in [("samples", list(sample_chats())), *((s, list(new_chats(s))) for s in ("new", "history", "final", "confused", "final2", "everyday", "final3", "closing", "final4", "after", "final5", "difficult", "final6")), ("external", list(external_chats()))]:
+    for name, chats in [("samples", list(sample_chats())), *((s, list(new_chats(s))) for s in ("new", "history", "final", "confused", "final2", "everyday", "final3", "closing", "final4", "after", "final5", "difficult", "final6", "demands")), ("external", list(external_chats()))]:
         if options.set and options.set != name:
             continue
         if options.only:

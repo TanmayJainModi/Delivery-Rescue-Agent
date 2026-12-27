@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     demo_page: bool = False
     # The two addresses the graders' program uses (/api/eval/conversations)
     eval_doors: bool = False
+    # The TMS in the challenge text, where the graders make their keys. It and tms_base_url may
+    # be separate systems that refuse each other's keys, so the graders' doors try both.
+    eval_tms_url: str = "https://d2fx6o52qv8n2b.cloudfront.net"
 
     # When a customer goes quiet: one reminder, then a person. To agree with Dellivery.
     remind_after_minutes: float = 60

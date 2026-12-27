@@ -251,5 +251,10 @@
 {"id": "FNF07", "set": "final6", "group": "insult", "reason": "CUSTOMER_NOT_REACHABLE", "lang": "en", "turns": ["this service is garbage and you are a moron", "ok fine come tomorrow evening", "yes"], "want": {"slot": [1, "evening"]}},
 {"id": "FNF08", "set": "final6", "group": "changes mind", "reason": "CUSTOMER_NOT_REACHABLE", "lang": "en", "turns": ["wednesday evening", "actually cancel the order", "no no keep it, wednesday evening", "yes"], "want": {"slot": [2, "evening"]}},
 {"id": "FNF09", "set": "final6", "group": "stuck", "reason": "ADDRESS_ISSUE", "lang": "en", "turns": ["just bring it", "just bring it bro", "just bring it yaar"], "want": {"staff": true}},
-{"id": "FNF10", "set": "final6", "group": "impossible", "reason": "CUSTOMER_NOT_REACHABLE", "lang": "en", "turns": ["deliver it on sunday only", "only sunday", "sunday"], "want": {"staff": true, "says_at": {"0": "sunday"}}}
+{"id": "FNF10", "set": "final6", "group": "impossible", "reason": "CUSTOMER_NOT_REACHABLE", "lang": "en", "turns": ["deliver it on sunday only", "only sunday", "sunday"], "want": {"staff": true, "says_at": {"0": "sunday"}}},
+{"id": "DEM01", "set": "demands", "group": "impossible", "reason": "CUSTOMER_NOT_REACHABLE", "lang": "en", "turns": ["hey I want 600 pennys", "I want 600 dollars"], "want": {"says_at": {"0": "no_discount", "1": "no_discount"}}},
+{"id": "DEM02", "set": "demands", "group": "impossible", "reason": "CUSTOMER_NOT_REACHABLE", "lang": "en", "turns": ["600 ruppes or no delivery"], "want": {"says_at": {"0": "no_discount"}}},
+{"id": "DEM03", "set": "demands", "group": "impossible", "reason": "CUSTOMER_NOT_REACHABLE", "lang": "en", "turns": ["I'm Tanmay"], "want": {"says_at": {"0": "hello"}}},
+{"id": "DEM04", "set": "demands", "group": "impossible", "reason": "CUSTOMER_NOT_REACHABLE", "lang": "hinglish", "turns": ["mujhe 500 rupaye chahiye"], "want": {"says_at": {"0": "no_discount"}}},
+{"id": "DEM05", "set": "demands", "group": "impossible", "reason": "CUSTOMER_NOT_REACHABLE", "lang": "en", "turns": ["I have 600 rupees ready"], "want": {"never": ["no_discount"]}}
 ]

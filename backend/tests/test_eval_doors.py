@@ -198,3 +198,26 @@ def test_background_worker_does_not_take_a_test_chat(web, sessions):
         chat = db.scalars(select(Conversation)).one()
         assert chat.is_test and chat.no_reminders and chat.ndr.status == "contacted"
         assert db.scalar(select(func.count(Message.id))) == 1
+
+
+@pytest.mark.parametrize("home", ["https://challenge.test", "https://ours.test"])
+def test_keys_from_both_tms_systems_work(client, sessions, reader, theirs, monkeypatch, home):
+    """The two systems refuse each other's keys. The booking must land where the key was made."""
+    def handler(request):
+        if not str(request.url).startswith(home):
+            return httpx.Response(401, json={"error": {"code": "AUTH", "message": "no"}})
+        return theirs(request)
+    monkeypatch.setattr("app.eval_doors.TmsClient", lambda key, url: TmsClient(
+        key, url, transport=httpx.MockTransport(handler),
+        limiter=RateLimiter(limit=1000, background_limit=1000), sleep=lambda _: None))
+    monkeypatch.setattr("app.main.make_session_factory", lambda url: sessions)
+    monkeypatch.setattr(Agent.__init__, "__defaults__", ("", lambda: MONDAY_10AM))
+    web = TestClient(create_app(Settings(_env_file=None, eval_doors=True, tms_base_url="https://ours.test",
+                                         eval_tms_url="https://challenge.test"), client, reader))
+    chat = start(web).json()["conversation_id"]
+    reader.next = form(intents=["new_slot"], day="tomorrow", slot="evening")
+    web.post(f"/api/eval/conversations/{chat}/messages", json={"text": "tomorrow evening"})
+    reader.next = form(intents=["yes"])
+    assert "Done" in web.post(f"/api/eval/conversations/{chat}/messages", json={"text": "yes"}).json()["messages"][0]["text"]
+    assert theirs.shipment("A3")["next_attempt"]["slot"] == "evening"
+    assert start(web, awb="A4").status_code == 200

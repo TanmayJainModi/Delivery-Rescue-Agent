@@ -24,6 +24,7 @@ from .understand.language import in_unsupported_script, next_language, script_of
 from .understand.llm import QUESTION_MEANING, BackupReader, Form, GeminiReader, LlmFailed, resolve_day
 from .understand.masking import mask
 from .understand.simple import read_simple
+from .understand.spot import only_a_name, wants_money
 from .understand.stop import find_stop
 from .understand.words import ADDRESS_WORDS, AREA_WORDS
 
@@ -386,6 +387,13 @@ def _tidy(form: Form, text: str, asked: str) -> Form:
     if SCAM.search(text) and not {"return_parcel", "not_ordered", "opt_out"} & set(intents):
         intents = ["question", *(i for i in intents if i not in ("question", "abuse", "unclear", "off_topic", "frustrated"))]
         changes["questions"] = list(dict.fromkeys(["who_are_you", "which_order", *(q for q in form.questions if q != "other")]))
+    if wants_money(text):
+        # Never a yes, a refusal or an address, whatever the LLM made of it
+        changes.update(address=[], landmark=None)
+        intents = [i for i in intents if i in ("abuse", "want_human", "new_slot", "question", "frustrated")] + ["discount_or_refund"]
+    elif only_a_name(text) and not {"opt_out", "want_human"} & set(intents):
+        changes.update(address=[], landmark=None)
+        intents = ["greeting"]  # a relative may be answering, so another name is not a wrong number
     if form.day == "day_of_month" and re.fullmatch(r"\W*[1-3]\W*", text) and asked in ("ask_slot", "ask_day"):
         intents, changes["day"], changes["day_of_month"] = ["unclear"], None, None  # "2" may be a day, a time or a choice
     return form.model_copy(update={**changes, "intents": intents})

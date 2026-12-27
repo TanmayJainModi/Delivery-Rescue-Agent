@@ -11,6 +11,7 @@ from app.config import Settings
 from app.understand.llm import BackupReader, Form, GeminiReader, GroqReader, LlmFailed, SarvamReader, _check, make_reader, resolve_day
 from app.understand.masking import mask
 from app.understand.simple import read_simple
+from app.understand.spot import only_a_name, wants_money
 from app.understand.stop import find_stop
 
 HARD = json.loads((Path(__file__).parent / "hard_messages.json").read_text(encoding="utf-8"))
@@ -320,3 +321,25 @@ def test_money_and_counted_things_are_not_an_address(text, expecting):
 def test_real_addresses_stay_hidden(text):
     masked = mask(text, expecting_address=True).text
     assert not any(word in masked for word in ("300", "302", "12", "Shanti", "Lakeview"))
+
+
+@pytest.mark.parametrize("text,demand", [
+    ("hey I want 600 pennys", True), ("I want 600 dollars", True), ("600 ruppes or no delivery", True),
+    ("I want 300 dolalrs", True), ("give me ₹500", True), ("mujhe 500 rupaye chahiye", True), ("500 rupaye do warna cancel", True),
+    ("मुझे 500 रुपये चाहिए", True), ("enakku 500 rubai venum", True), ("rs 200 dedo", True),
+    ("I have 600 rupees ready", False), ("I want to pay 600 rupees", False), ("Do you want 600 rupees cash?", False),
+    ("kitne paise chahiye, 600 rupaye?", False), ("the courier said give me 200 rupees", False),
+    ("I want my 600 rupees order", False), ("I want it on 30 december", False), ("give me 2 days", False),
+    ("300 Dollars Colony", False), ("I want it at 12 Rupee Nagar", False), ("tomorrow evening", False)])
+def test_a_demand_for_money(text, demand):
+    assert wants_money(text) is demand
+
+
+@pytest.mark.parametrize("text,name", [
+    ("I'm Tanmay", True), ("im tanmay", True), ("Hi, this is Tanmay Modi", True), ("main Tanmay hoon", True),
+    ("मेरा नाम तन्मय है", True), ("मैं तन्मय हूँ", True), ("my name is Rahul", True),
+    ("I'm not Priya", False), ("I'm busy", False), ("I'm at home", False), ("this is wrong", False), ("main ghar pe hoon", False),
+    ("I'm Tanmay, deliver tomorrow", False), ("this is Sharma Nagar", False), ("I'm angry", False), ("Tanmay", False),
+    ("this is a wrong number", False), ("I'm available tomorrow", False), ("I am out of town", False)])
+def test_only_a_name(text, name):
+    assert only_a_name(text) is name

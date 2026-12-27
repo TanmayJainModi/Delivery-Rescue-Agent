@@ -148,6 +148,7 @@ minutes ko items item baar times pieces week weeks बजे तारीख क
 """.split())
 # Money, and things people count: "300 dollars", "2 kids". Not a house number
 MONEY = set("""
+penny pennys pennies cent cents
 dollar dollars rupee rupees rupaye rupaya rupay rupai rupaiya rupye rupiya rupya rupaai roobai rubai ruba paisa paise bucks euro euros pound pounds
 usd inr cash lakh lakhs crore crores hazar hazaar thousand hundred sau aayiram nooru रुपये रुपए रुपया रूपये रुपय पैसे हज़ार हजार सौ लाख ரூபாய் ரூவா ஆயிரம் நூறு
 """.split())

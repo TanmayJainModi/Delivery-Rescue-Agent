@@ -2,13 +2,30 @@
 
 Found by testing by hand. Tick each one when it is fixed **and** has a test.
 
+## Fixed: demands for money without the word "discount"
+
+Found on 27 December 2026 at 10:46 pm (practice chat, Ishita). Nothing was promised or booked, but the replies were wrong.
+
+- [x] **"I want 600 pennys", "I want 600 dollars" and "600 ruppes or no delivery" don't get a clear no.**
+  - Agent said: "Hello!", then "I can only help with this delivery.", then "Sorry, I didn't understand that."
+  - Should: "Sorry, I can't offer a discount or refund here", then ask what they want to do with the parcel.
+  - Cause: the AI gave the last message the label "unclear". Our own backup check (`_DISCOUNT` in `backend/app/understand/llm.py`) only knows words such as "discount" and "cashback", not an amount of money.
+
+## Fixed: the agent didn't understand an introduction
+
+Found on 27 December 2026 at 10:48 pm (practice chat, Ishita).
+
+- [x] **"I'm Tanmay" gets "Sorry, I didn't understand that."**
+  - Should: "Hello!", then ask for the day again. Giving another name is not proof of a wrong number, because a relative may be answering.
+  - Cause: the AI's instructions have no label for a customer who only gives their name.
+
 ## Fixed: a demand for money is taken as an address
 
 Found on 27 December 2026 at 9:54 pm (practice chat, Pooja).
 
 - [x] **"I want 300 dolalrs" becomes a new address.**
   - Agent said: "Got it: 300 dolalrs. Which landmark is near you?", then "Got it: 400 dollars, wnt."
-  - Should: "Sorry, I can't offer a discount or refund here", then ask for the day again.
+  - Should: "Sorry, I can't offer a discount or refund here", then ask what they want to do with the parcel.
   - Cause 1: the privacy step (`backend/app/understand/masking.py`) hides a number followed by a word it doesn't know, so the AI only saw "I want [ADDRESS_1]". "300 dollars" and "200 rupaye" are hidden too, but "500 rupees", "300 rs" and "₹300" are not.
   - Cause 2: nothing checks that a hidden text looks like an address before `_take_address()` accepts it, even when we asked for a day.
 - [x] **"I have 2 kids" and "my 3 friends will take it" are hidden the same way** when we have asked for an address.

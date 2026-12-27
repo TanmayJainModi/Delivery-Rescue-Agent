@@ -6,7 +6,7 @@ It writes English, Hindi, Hinglish, Tamil and Tamil in English letters. Customer
 
 ## Try it
 
-Live site: **LIVE_LINK**
+Live site: **https://delivery-rescue-agent-production.up.railway.app**
 
 | Page | What to do there |
 |---|---|
@@ -48,7 +48,7 @@ flowchart LR
 
 - In the latest runs, no reply promised money and no private detail reached the AI.
 - When the app was killed in the middle of a booking, the parcel was still booked only once.
-- 587 automated tests pass.
+- 634 automated tests pass.
 - The AI costs about Rs 0.11 per rescued parcel. The client's limit is Rs 10.
 
 Details, including what still fails: [docs/test_results.md](docs/test_results.md).
