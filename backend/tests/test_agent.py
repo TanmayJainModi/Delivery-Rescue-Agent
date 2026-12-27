@@ -389,3 +389,16 @@ def test_an_introduction_gets_a_hello(agent, reader, chat, intent):
     reader.next = form(intents=[intent])
     reply = " ".join(agent.handle(chat, "I'm Tanmay"))
     assert reply.startswith("Hello!") and "didn't understand" not in reply and "house number" in reply
+
+
+def test_who_is_the_customer_shares_nothing_more(agent, reader, chat, sessions):
+    with sessions() as db:
+        name = db.get(Conversation, chat).ndr.customer_name.split()[0]
+    reader.next = form(intents=["question"], questions=["who_are_you"])
+    reply = agent.handle(chat, f"I'm Tanmay, who is {name}?")
+    assert len(reply) == 1 and "trouble" in reply[0]
+
+
+def test_a_name_does_not_repeat_an_old_answer(agent, reader, chat):
+    reader.next = form(intents=["question"], questions=["who_are_you"])
+    assert "automated" not in " ".join(agent.handle(chat, "I'm Tanmay"))

@@ -38,6 +38,14 @@ def wants_money(text: str) -> bool:
     return False
 
 
+def asks_who(text: str, customer: str) -> bool:
+    """ "Who is Divya?", when Divya is the customer: we are probably writing to someone else."""
+    first = re.escape((customer.split() or [""])[0])
+    return bool(first) and bool(re.search(
+        rf"\b(?:who(?:'?s| is| the hell is)?|don'?t know(?: any| who)?|no) {first}(?!\S*\w)|(?<!\w){first} (?:kaun|kon|yaar|yaaru|who)\b"
+        rf"|(?:kaun|kon) (?:hai )?{first}|{first} (?:कौन|யார்)|(?:कौन|யார்) (?:है |இந்த )?{first}", text, re.I))
+
+
 def only_a_name(text: str) -> bool:
     """ "I'm Tanmay" and nothing else."""
     found = _INTRODUCES.fullmatch(text)

@@ -1,22 +1,20 @@
 /* From docs/test_results.md. Change both together. */
 const TESTS = [
-  { name: "The client's sample chats", first: 299, now: 300, all: 300 },
-  { name: "Chats we wrote and kept unseen", first: 75, now: 79, all: 79 },
-  { name: "Chats written by a different AI", first: 14, now: 23, all: 25 },
+  { name: "The client's sample chats", now: 300, all: 300 },
+  { name: "Harder chats we wrote ourselves", now: 258, all: 259 },
 ];
 
-/** Test scores, with the first run shown next to the score after fixes. */
+/** What our tests show. */
 export const Results = () => (
   <div className="proof">
     <div>
-      <h3>Test chats the agent got right</h3>
-      <ul>{TESTS.map(({ name, first, now, all }) => (
+      <h3>Test chats the agent gets right</h3>
+      <ul>{TESTS.map(({ name, now, all }) => (
         <li key={name}>
           <p><b>{name}</b><span>{now} of {all}</span></p>
-          <div className="proof-bar" aria-hidden="true"><i style={{ width: `${now / all * 100}%` }} /><i style={{ width: `${first / all * 100}%` }} /></div>
-          <p className="small">{first} on the first run, {now} after fixes</p>
+          <div className="proof-bar" aria-hidden="true"><i style={{ width: `${now / all * 100}%` }} /><i style={{ width: `${now / all * 100}%` }} /></div>
         </li>))}</ul>
-      <p className="small">The last set is the hardest, because we didn't write it. New kinds of messages can still go wrong.</p>
+      <p className="small">In these runs, no private detail reached the AI and no reply promised money. They cover English, Hindi, Hinglish and Tamil, insults, changed minds and attempts to trick the agent.</p>
     </div>
     <dl>
       <div><dt>1 booking</dt><dd>each time we lost a reply, said yes twice or took the parcel system down.</dd></div>

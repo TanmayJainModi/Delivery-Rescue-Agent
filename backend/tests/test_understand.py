@@ -11,7 +11,7 @@ from app.config import Settings
 from app.understand.llm import BackupReader, Form, GeminiReader, GroqReader, LlmFailed, SarvamReader, _check, make_reader, resolve_day
 from app.understand.masking import mask
 from app.understand.simple import read_simple
-from app.understand.spot import only_a_name, wants_money
+from app.understand.spot import asks_who, only_a_name, wants_money
 from app.understand.stop import find_stop
 
 HARD = json.loads((Path(__file__).parent / "hard_messages.json").read_text(encoding="utf-8"))
@@ -343,3 +343,10 @@ def test_a_demand_for_money(text, demand):
     ("this is a wrong number", False), ("I'm available tomorrow", False), ("I am out of town", False)])
 def test_only_a_name(text, name):
     assert only_a_name(text) is name
+
+
+@pytest.mark.parametrize("text,found", [
+    ("I'm Tanmay, who is Divya?", True), ("who's divya", True), ("Divya kaun hai?", True), ("don't know any Divya", True), ("yeh Divya kon hai", True),
+    ("Divya yaaru?", True), ("I'm Divya", False), ("who is this?", False), ("Divya is my sister", False), ("who is the courier for Divya", False), ("tomorrow", False)])
+def test_asking_who_the_customer_is(text, found):
+    assert asks_who(text, "Divya Rao") is found

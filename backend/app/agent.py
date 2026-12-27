@@ -24,7 +24,7 @@ from .understand.language import in_unsupported_script, next_language, script_of
 from .understand.llm import QUESTION_MEANING, BackupReader, Form, GeminiReader, LlmFailed, resolve_day
 from .understand.masking import mask
 from .understand.simple import read_simple
-from .understand.spot import only_a_name, wants_money
+from .understand.spot import asks_who, only_a_name, wants_money
 from .understand.stop import find_stop
 from .understand.words import ADDRESS_WORDS, AREA_WORDS
 
@@ -142,6 +142,8 @@ class Agent:
 
         now = self._clock()
         form = _tidy(form, message.text, asked)
+        if asks_who(message.text, ndr.customer_name or "") and "opt_out" not in form.intents:
+            form = form.model_copy(update={"intents": ["wrong_person"], "questions": []})
         wanted = resolve_day(form, now.astimezone(IST).date())
         message.understood = {**form.model_dump(), "date": wanted.isoformat() if wanted else None}
         if simple:
@@ -392,7 +394,7 @@ def _tidy(form: Form, text: str, asked: str) -> Form:
         changes.update(address=[], landmark=None)
         intents = [i for i in intents if i in ("abuse", "want_human", "new_slot", "question", "frustrated")] + ["discount_or_refund"]
     elif only_a_name(text) and not {"opt_out", "want_human"} & set(intents):
-        changes.update(address=[], landmark=None)
+        changes.update(address=[], landmark=None, questions=[])
         intents = ["greeting"]  # a relative may be answering, so another name is not a wrong number
     if form.day == "day_of_month" and re.fullmatch(r"\W*[1-3]\W*", text) and asked in ("ask_slot", "ask_day"):
         intents, changes["day"], changes["day_of_month"] = ["unclear"], None, None  # "2" may be a day, a time or a choice
