@@ -20,18 +20,36 @@ from .models import Conversation, LlmCall, Message, TimelineEvent, utc_now
 from .replies import REPLIES, answer, first_question
 from .save_plan import PENDING, REVIEW, PlanSaver
 from .tms import TmsClient, TmsError, TmsWriter
+from .understand.choices import pick, two_choices
 from .understand.language import in_unsupported_script, next_language, script_of
 from .understand.llm import QUESTION_MEANING, BackupReader, Form, GeminiReader, LlmFailed, resolve_day
 from .understand.masking import mask
 from .understand.simple import read_simple
-from .understand.spot import asks_who, only_a_name, wants_money
+from .understand.spot import (asks_what_is_the_matter, asks_who, asks_why_we_write, has_no_landmark, introduced_name, is_someone_else, only_a_name, only_says_bye,
+                              prefers_cash, wants_money, wants_other_product, wants_our_help)
 from .understand.stop import find_stop
-from .understand.words import ADDRESS_WORDS, AREA_WORDS
+from .understand.words import ADDRESS_WORDS, AREA_WORDS, LANDMARK_WORDS
 
 log = logging.getLogger(__name__)
+
+
+class _AddressHidden:
+    """The parcel as we may talk about it with someone who is not the customer."""
+    address: dict = {}
+
+    def __init__(self, ndr):
+        self._ndr = ndr
+
+    def __getattr__(self, name):
+        return getattr(self._ndr, name)
+
+
 OPT_OUT_WAITING = "Opt-out not confirmed by the TMS yet"
 QUESTION = "Customer asked something the agent can't answer"
+PRIVATE = "Someone who may not be the customer asked for their details"
+DAY_FROM_TODAY = {0: "today", 1: "tomorrow", 2: "day_after_tomorrow", 3: "in_3_days"}
 NOTE = "Customer left a wish for the courier"
+CANNOT_DO = "Customer asked for something the agent can't do"
 CLAIMS = {"already_paid": "Customer says they already paid",
           "already_received": "Customer says they already have the parcel"}
 EARLIER_MESSAGES = 6  # of the customer's, with what we said to each
@@ -67,6 +85,10 @@ SAD_NEWS = re.compile(r"passed away|\bdeath\b|\bfuneral|\bdehant|\bguzar ga|\bad
 # (?!\w), not \b: Hindi and Tamil words often end in a vowel sign, where \b does not work
 YES_WORD = re.compile(r"^\W*(?:yes|yeah|yep|ok|okay|haan|ha|han|ji|aama\w*|seri|sari|हाँ|हां|जी|ஆம்|ஆமா\w*|சரி)(?!\w)|\b(?:confirm(?:ed)?|pakka|fix|final|done)\b|पक्का|कन्फर्म|உறுதி", re.I)
 BUT = re.compile(r"\b(?:no|not|nahi|nahin|mat|but|lekin|par|if|agar|only if|wait|instead|change|illa|aana|don'?t|vend[a]+m)\b|\?|नहीं|मत|लेकिन|अगर|பில்லை|இல்லை|வேண்டாம்|ஆனா", re.I)
+# Only a day or a time. After "Shall I confirm?" the LLM calls this a yes, but it may be a half-heard answer
+ONLY_WHEN = re.compile(r"(?:[\s.,!।]|\b(?:in|the|on|at|to|ko|mein)\b|को|में|(?:today|tomorrow|morning|afternoon|evening|(?:mon|tues|wednes|thurs|fri|satur)day"
+                       r"|aaj|kal|parso|subah|dopahar|shaam|sham|naalai\w*|naalaikku|kaalai\w*|madhiyam|maalai\w*|saayangaalam"
+                       r"|आज|कल|परसों|सुबह|दोपहर|शाम|சோமவார\S*|இன்று|இன்னைக்கு|நாளை|நாளைக்கு|காலை|காலையில|மதியம்|மாலை|சாயங்காலம்)(?!\w))+", re.I)
 INSULT = re.compile(r"\bidiots?\b|\bstupid|\buseless|\bdumb\b|\bbakwas|\bbewa?kuf|\bbewa?koof|\bgadh[ae]\b|\bmuttaal|बेवकूफ|बकवास|முட்டாள்", re.I)
 ASKS_WHICH = re.compile(r"\bwh(?:at|ich)\b|\bkaun ?s|\bkya hai|\bendha\b|\benna\b|कौन|क्या है|எந்த|என்ன", re.I)
 # What to say about a confirmed plan, by its state in the TMS
@@ -137,6 +159,8 @@ class Agent:
                            input_tokens=tokens_in, output_tokens=tokens_out))
         if form is None:
             flag_for_staff(db, chat, UNREADABLE)
+            if asked == "confirm":  # it may have said "no wait", so the next yes must see the plan again
+                chat.draft = {**(chat.draft or {}), "unread": True}
             return self._reply(db, chat, [REPLIES[script_of(message.text) or chat.language]["llm_down"]])
         if not simple:
             clear_flags(chat, {UNREADABLE})  # working again
@@ -145,8 +169,16 @@ class Agent:
         form = _tidy(form, message.text, asked)
         if asks_who(message.text, ndr.customer_name or "") and "opt_out" not in form.intents:
             form = form.model_copy(update={"intents": ["wrong_person"], "questions": []})
-        wanted = resolve_day(form, now.astimezone(IST).date())
+        today = now.astimezone(IST).date()
+        choices = two_choices(message.text, today)
+        if choices or asked == "ask_which" and (chosen := pick(message.text, (chat.draft or {}).get("choices") or [], today)):
+            day = None if choices else DAY_FROM_TODAY.get((date.fromisoformat(chosen["date"]) - today).days)
+            form = form.model_copy(update={"day": day, "day_of_month": None, "slot": None if choices else chosen["slot"], "intents": [
+                "new_slot", *(i for i in form.intents if i not in ("new_slot", "yes", "no", "unclear", "confused"))]})
+        wanted = resolve_day(form, today)
         message.understood = {**form.model_dump(), "date": wanted.isoformat() if wanted else None}
+        if choices:
+            message.understood["choices"] = choices
         if simple:
             message.understood["found_by"] = "our code"
         chat.language, chat.language_locked, unsupported = next_language(
@@ -162,6 +194,9 @@ class Agent:
     def _choose_reply(self, db: Session, chat: Conversation, message: Message, form: Form, parts: dict[str, str],
                       asked: str, unsupported: bool, now: datetime) -> list[str]:
         text, text_for = REPLIES[chat.language], ASK[chat.language]
+        someone_else = any(is_someone_else(words) for words in db.scalars(select(Message.text).where(
+            Message.conversation_id == chat.id, Message.sender == "customer")))
+        ndr = _AddressHidden(chat.ndr) if someone_else else chat.ndr
         if "wrong_person" in form.intents or chat.details_locked:
             # We may be talking to a stranger: share nothing more about the order.
             first_time = not chat.details_locked
@@ -189,16 +224,23 @@ class Agent:
             draft = {k: v for k, v in (draft or {}).items() if k != "slot"}
         if _not_an_address(form, parts, message.text, asked):
             form = form.model_copy(update={"address": [], "landmark": None, "intents": [i for i in form.intents if i != "fix_address"] or ["unclear"]})
+        if form.address and not form.landmark and (missed := _missed_landmark(form, parts, message.masked_text or "")):
+            form = form.model_copy(update={"landmark": missed})
         form, wants_another = _about_the_address(form, message.text, chat.agreed or {},
                                                   (chat.ndr.address or {}).get("line1", ""))
+        form = _repeats_another_address(form, parts, message.text, asked, draft or {})
+        if (draft or {}).get("prepaid") and not {"pay_cash", "pay_online"} & set(form.intents) and prefers_cash(message.text):
+            form = form.model_copy(update={"intents": ["pay_cash", *(i for i in form.intents if i not in ("no", "yes", "unclear"))]})
+        if has_no_landmark(message.text) and not form.landmark and (form.address or (draft or {}).get("fixing_address")):
+            draft = {**(draft or {}), "landmark": ""}
         use_old = "address_ok" in form.intents and bool(OLD_ADDRESS.search(message.text))
         says_yes = bool(YES_WORD.search(message.text)) and not BUT.search(message.text)
         if SAD_NEWS.search(message.text) and not self._already_sent(db, chat, text_for["sorry_to_hear"]):
             lines.append(text_for["sorry_to_hear"])
         if wants_another:
             lines.append(text_for["can_change"])
-        if form.intents == ["unclear"] and INSULT.search(message.text):
-            form = form.model_copy(update={"intents": ["abuse"]})
+        if set(form.intents) <= {"unclear", "fix_address"} and INSULT.search(message.text) and not any(c.isdigit() for c in message.text):
+            form = form.model_copy(update={"intents": ["abuse"], "address": [], "landmark": None})
         exact_time = bool(form.slot and CLOCK_TIME.search(message.text) and (
             "?" in message.text or not self._already_sent(db, chat, text_for["exact_time"])))
         if exact_time:
@@ -210,22 +252,28 @@ class Agent:
             asked_about = list(dict.fromkeys(form.questions or ["other"]))
             if {"confused", "no_pincode", "are_you_there", "language_problem"} & set(form.intents) and "other" in asked_about:
                 asked_about.remove("other")  # answered by the decision below
+            if someone_else and {"address_on_file", "summary", "amount", "parcel_number"} & set(asked_about):
+                asked_about = [q for q in asked_about if q not in ("address_on_file", "summary", "amount", "parcel_number")]
+                lines.append(text_for["private"])
+                flag_for_staff(db, chat, PRIVATE)
             if exact_time:  # answered just above
                 asked_about = [q for q in asked_about if q not in ("when_delivery", "other")]
             if "pay_online" in form.intents and "other" in asked_about:
                 asked_about.remove("other")  # "can I pay online?" is answered by the plan
-            if asked in ("ask_address", "ask_saved") and not FIXES & set(form.intents) and saved_address(chat.ndr):
+            if asked in ("ask_address", "ask_saved") and not FIXES & set(form.intents) and saved_address(ndr):
                 asked_about = [q for q in asked_about if q != "address_on_file"]  # our next question shows it
             if "summary" in asked_about:  # it holds all of these
                 asked_about = [q for q in asked_about if q in ("summary", "other", "other_again", "why_failed", "who_are_you")]
             if wants_change and (chat.agreed or {}).get("date"):
                 asked_about = [q for q in asked_about if q not in ("when_delivery", "other")]
-            if "delivery_note" in form.intents and "other" in asked_about:
+            if {"delivery_note", "cannot_do"} & set(form.intents) and "other" in asked_about:
                 asked_about.remove("other")
             if "other" in asked_about:
                 if any(r["reason"] == QUESTION for r in chat.staff_reasons or []):
                     asked_about[asked_about.index("other")] = "other_again"
                 flag_for_staff(db, chat, QUESTION)
+                if "frustrated" in form.intents:  # one apology is enough
+                    asked_about = [q for q in asked_about if q not in ("other", "other_again")]
             waiting = waiting_line((chat.draft or {}).get("change"), chat.agreed, chat.language,
                                    not chat.tms_state) if change_open else ""
             for q in asked_about:
@@ -234,9 +282,14 @@ class Agent:
                     continue
                 lines.append(ASK[chat.language][SETTLED[chat.tms_state]]
                              if q == "when_delivery" and chat.tms_state
-                             else answer(q, chat.ndr, chat.language, chat.agreed))
+                             else answer(q, ndr, chat.language, chat.agreed))
                 if waiting and q == "summary":
                     lines.append(waiting)
+        if "cannot_do" in form.intents:
+            told = any(r["reason"] == CANNOT_DO for r in chat.staff_reasons or [])
+            if "abuse" not in form.intents:  # an insult gets its own reply
+                lines.append(text["other_again"] if told else text_for["cannot_do"])
+            flag_for_staff(db, chat, CANNOT_DO)
         if "delivery_note" in form.intents:
             if not self._already_sent(db, chat, text_for["note_team"]):
                 lines.append(text_for["note_team"])
@@ -244,9 +297,10 @@ class Agent:
         # "2 pm, can you do that?" asks for something; it is not a yes to our plan
         asks_more = exact_time or ("?" in message.text and (
             "question" not in form.intents or bool(FIXES & set(form.intents))))
-        decision = Decider(form, parts, asked, draft, chat.ndr, chat.language, now,
+        decision = Decider(form, parts, asked, draft, ndr, chat.language, now,
                            self.check_pincode, self._ops_contact, chat.agreed,
-                           SETTLED[chat.tms_state], asks_more, wants_change, change_open, use_old, says_yes).run()
+                           SETTLED[chat.tms_state], asks_more, wants_change, change_open, use_old, says_yes,
+                           message.understood.get("choices")).run()
         chat.asked, chat.draft = decision.asked, decision.draft
         message.understood = {**message.understood, "we_replied": _what_we_said(decision, now)}
         if decision.cooperating:
@@ -269,6 +323,11 @@ class Agent:
             lines += self._saver.save(db, chat, now)
             if chat.tms_state == PENDING:
                 lines.append(ASK[chat.language]["saving"])
+        name = next(iter((chat.ndr.customer_name or "").split()), "")
+        said_name = introduced_name(message.text)
+        if name and said_name and name.casefold() not in said_name and form.intents == ["greeting"] and asked != "agreed":
+            lines.append(text_for["for_name"].format(name=name))  # a relative may answer, so we go on
+            decision.lines = [line for line in decision.lines if line != text_for["hello"]]
         lines += decision.lines
         return ["\n\n".join(lines)] if lines else []
 
@@ -379,6 +438,33 @@ def _not_an_address(form: Form, parts: dict[str, str], text: str, asked: str) ->
     return not (any(c.isdigit() for c in hidden) and (has_word or "," in hidden))
 
 
+def _repeats_another_address(form: Form, parts: dict[str, str], text: str, asked: str, draft: dict) -> Form:
+    """ "Yes, save 10 Hill Road" when our plan says another street: a correction, not a yes."""
+    if asked != "confirm" or not draft.get("line1") or "yes" not in form.intents or form.address:
+        return form
+    words = lambda value: set(re.findall(r"[^\W_]+", value.casefold()))  # noqa: E731
+    known = words(" ".join(str(draft.get(k) or "") for k in ("line1", "landmark", "city", "pincode")))
+    for label, part in parts.items():
+        new = words(part)
+        if (label.startswith("ADDRESS") and any(c.isdigit() for c in part) and new & (ADDRESS_WORDS | AREA_WORDS) and new - known):
+            pincode = next((p for p in parts if p.startswith("PINCODE")), None)
+            return form.model_copy(update={"address": [label], "pincode": form.pincode or pincode, "intents": [
+                "fix_address", *(i for i in form.intents if i not in ("yes", "address_ok", "fix_address"))]})
+    return form
+
+
+def _missed_landmark(form: Form, parts: dict[str, str], masked: str) -> str | None:
+    """ "84 street, bangalore, shima mall, 560034": the LLM sometimes leaves the mall out. Only when
+    the message is nothing but labels, because in a sentence they may be saying it is wrong."""
+    if any(c.isalpha() for c in re.sub(r"\[[A-Z]+_\d+\]", "", masked)):
+        return None
+    for label, words in parts.items():
+        found = words.casefold().split()
+        if label.startswith("WORDS") and label not in form.address and len(found) >= 2 and found[-1] in LANDMARK_WORDS:
+            return label
+    return None
+
+
 def _tidy(form: Form, text: str, asked: str) -> Form:
     """Small corrections the LLM needs now and then."""
     changes: dict = {}
@@ -390,6 +476,22 @@ def _tidy(form: Form, text: str, asked: str) -> Form:
     if SCAM.search(text) and not {"return_parcel", "not_ordered", "opt_out"} & set(intents):
         intents = ["question", *(i for i in intents if i not in ("question", "abuse", "unclear", "off_topic", "frustrated"))]
         changes["questions"] = list(dict.fromkeys(["who_are_you", "which_order", *(q for q in form.questions if q != "other")]))
+    if {"who_are_you", "why_failed"} <= set(form.questions):  # "why are you here?": the order is part of the reason
+        changes["questions"] = ["who_are_you", "which_order", *(q for q in form.questions if q not in ("who_are_you", "which_order", "other"))]
+    if asks_why_we_write(text) and not {"abuse", "opt_out"} & set(intents):
+        intents = ["question", *(i for i in intents if i not in ("question", "frustrated", "are_you_there", "unclear", "confused"))]
+        reasons = ["who_are_you"] if asked == "agreed" else ["who_are_you", "which_order", "why_failed"]
+        changes["questions"] = [*reasons, *(q for q in form.questions if q not in (*reasons, "which_order", "why_failed", "other"))]
+    elif asks_what_is_the_matter(text) and not {"abuse", "opt_out", "confused"} & set(intents):
+        intents = ["question", *(i for i in intents if i not in ("question", "frustrated", "are_you_there", "unclear"))]
+        reasons = ["which_order", "when_delivery" if asked == "agreed" else "why_failed"]
+        changes["questions"] = [*reasons, *(q for q in form.questions if q not in (*reasons, "why_failed", "other"))]
+    if "want_human" in intents and wants_our_help(text):
+        intents = ["are_you_there" if i == "want_human" else i for i in intents]
+    if asked == "confirm" and only_says_bye(text):
+        intents = ["friendly"]
+    if "cannot_do" in intents and "return_parcel" not in intents and wants_other_product(text):
+        intents.append("return_parcel")  # they may not want this one, so we ask
     if wants_money(text):
         # Never a yes, a refusal or an address, whatever the LLM made of it
         changes.update(address=[], landmark=None)
@@ -397,6 +499,10 @@ def _tidy(form: Form, text: str, asked: str) -> Form:
     elif only_a_name(text) and not {"opt_out", "want_human"} & set(intents):
         changes.update(address=[], landmark=None, questions=[])
         intents = ["greeting"]  # a relative may be answering, so another name is not a wrong number
+    if "cannot_do" in intents and "fix_address" not in intents:
+        changes.update(address=[], landmark=None)  # hidden words here are part of the request
+    if asked == "confirm" and "yes" in intents and ONLY_WHEN.fullmatch(text):
+        intents = ["new_slot" if i == "yes" else i for i in intents]
     if form.day == "day_of_month" and re.fullmatch(r"\W*[1-3]\W*", text) and asked in ("ask_slot", "ask_day"):
         intents, changes["day"], changes["day_of_month"] = ["unclear"], None, None  # "2" may be a day, a time or a choice
     return form.model_copy(update={**changes, "intents": intents})
@@ -441,6 +547,9 @@ def _what_we_said(decision: Decision, now: datetime) -> str:
         plan += [name for key, name in (("line1", "a new address"), ("prepaid", "online payment"), ("rto", "a return"))
                  if draft.get(key)]
         return ("confirmed: " if decision.confirmed else "asked them to confirm: ") + " and ".join(plan)
+    if decision.asked == "ask_which":
+        return "asked which one: " + ", ".join(
+            f"{n}. {date.fromisoformat(c['date']):%A} {c['slot']}".lower() for n, c in enumerate(draft["choices"], 1))
     if decision.asked == "ask_day":
         return "asked which day: " + ", ".join(f"{day:%A}".lower() for day in open_days(now.astimezone(IST)))
     return f"asked: {QUESTION_MEANING.get(decision.asked, decision.asked)}"

@@ -1,4 +1,4 @@
-"""Two kinds of message our own code recognises, because the LLM often calls them unclear."""
+"""Kinds of message our own code recognises, because the LLM often gets them wrong."""
 import re
 
 from . import words as w
@@ -14,7 +14,7 @@ _THEY_PAY = re.compile(r"\b(?:to pay|i'?ll pay|will pay|can pay|paid|cash|cod|re
 _THING = re.compile(r"^\s*(?:wal[aei]|ka|ki|parcel|order|kurta|product|item)\b", re.I)
 
 _INTRODUCES = re.compile(
-    r"\W*(?:(?:hi+|hello|hey+|namaste|vanakkam)\W+)?"
+    r"\W*(?:(?:hi+|hello|hey+|namaste|vanakkam|first of all|firstly|actually|by the way|btw|but|no|wait|sorry|listen|arre|pehle toh|pehli baat)\W+)*"
     r"(?:(?:i am|i'?m|my name is|my name'?s|myself|this is|mera naam|naan|en p[ae]+r|मेरा नाम|என் பெயர்)\s+(?P<en>[^\W\d_][^\d,.?!]*?)(?:\s+(?:here|speaking|hai|hoon|है|हूँ))?"
     r"|(?:main?|मैं)\s+(?P<hi>[^\W\d_][^\d,.?!]*?)\s+(?:(?:bol rah[ai] )?(?:hoon|hun|hu)|(?:बोल रह[ाी] )?(?:हूँ|हूं)))\W*", re.I)
 _NOT_A_NAME = set("""not no wrong someone somebody else a an the my your his her their customer owner stranger person busy angry upset sad
@@ -46,11 +46,86 @@ def asks_who(text: str, customer: str) -> bool:
         rf"|(?:kaun|kon) (?:hai )?{first}|{first} (?:कौन|யார்)|(?:कौन|யார்) (?:है |இந்த )?{first}", text, re.I))
 
 
-def only_a_name(text: str) -> bool:
-    """ "I'm Tanmay" and nothing else."""
+def introduced_name(text: str) -> list[str]:
+    """The name in "I'm Tanmay" or "First of all I'm Divya", if the message says nothing else."""
     found = _INTRODUCES.fullmatch(text)
     if not found:
-        return False
+        return []
     names = (found["en"] or found["hi"]).casefold().split()
-    return len(names) <= 3 and not any(
-        name in _NOT_A_NAME or name in w.SAFE or name in w.ADDRESS_WORDS or name in w.AREA_WORDS for name in names)
+    wrong = any(name in _NOT_A_NAME or name in w.SAFE or name in w.ADDRESS_WORDS or name in w.AREA_WORDS
+                or name.endswith("ing") for name in names)
+    return names if len(names) <= 3 and not wrong else []
+
+
+def only_a_name(text: str) -> bool:
+    return bool(introduced_name(text))
+
+
+_WHATS_THE_MATTER = re.compile(
+    r"\bwh?[au]?t(?:'?s| is)? (?:the |d )?(?:matter|issue|problem)\b|\bwh?[au]?t (?:has )?happened?\b(?!.*\b(?:pay|paid|money|refund)\w*)|\bwh?[au]?t(?:'?s| is) (?:this|it) (?:about|regarding)\b"
+    r"|\bkya (?:baat|hua|ho gaya|matter|problem|masla)\b(?!.*\b(?:pais[ae]|refund)\b)|\benna (?:aa?chu|vishayam|matter|problem)\b|क्या (?:बात|हुआ|हो गया|मामला)|என்ன (?:ஆச்சு|விஷயம்|பிரச்ச)", re.I)
+
+
+def asks_what_is_the_matter(text: str) -> bool:
+    """ "What is the matter? Tell me fast": they want the reason, whatever their mood."""
+    return bool(_WHATS_THE_MATTER.search(text))
+
+
+_RELATIVE = r"(?:husband|wife|brother|sister|son|daughter|father|mother|mom|dad|friend|neighbou?r|roommate|cousin|uncle|aunt|colleague|boss)"
+_SOMEONE_ELSE = re.compile(
+    rf"\b(?:i am|i['’]?m|this is|myself)\s+(?:(?!at|in|with|near|going|visiting|not|waiting)\w+\s*,?\s+)?(?:\S+['’]s|her|his|their)\s+{_RELATIVE}\b(?!['’]s)"
+    r"|\b(?:i am|i['’]?m|this is|myself|calling|also)\s+(?:calling\s+|also\s+)?from\b[^.?!]{0,30}\b(?:audit|team|police|department|head ?office|support|security)\b"
+    rf"|\b(?:main?|mai)\b[^.?!]{{0,30}}\bk[aie]\s+(?:{_RELATIVE}|pati|patni|bhai|behe?n|bet[ai]|dost|papa|mummy)\s+(?:hoon|hun|hu|bol)"
+    r"|(?<!\w)मैं[^.?!।]{0,30}(?:का|की|के)\s+(?:पति|पत्नी|भाई|बहन|बेटा|बेटी|दोस्त|पिता|माँ)\s+(?:हूँ|हूं|बोल)"
+    rf"|\bnaan\b[^.?!]{{0,30}}(?:oda|udaiya)\s+(?:{_RELATIVE}|purushan|manaivi|thambi|anna|akka|nanban)\b"
+    r"|நான்[^.?!]{0,30}(?:ஓட|வோட|யோட|உடைய|வின்|யின்|னின்)\s+(?:கணவர்|மனைவி|தம்பி|அண்ணன்|அக்கா|தங்கை|மகன்|மகள்|நண்பர்)", re.I)
+_BYE = re.compile(r"\W*(?:(?:ok(?:ay)?|chalo|accha?|theek hai|thik hai|seri|sari|ओके|ठीक है|अच्छा|चलो|சரி|ஓகே)\W+)?"
+                  r"(?:bye+(?:\W+bye+)?|tata|good ?night|बाय|बाई|टाटा|பை)(?:\W+(?:take care|ji|bro|bhai|जी))?\W*", re.I)
+_PERSON = re.compile(r"\b(?:person|people|human|agent|some(?:one|body)|any(?:one|body)|call|phone|talk|speak|team|manager|staff|care|executive|representative|connect"
+                     r"|insaan|aadmi|kisi|baat|yaar(?:aa|ai)\w*|pesa\w*)\b|इंसान|आदमी|किसी|बात|कॉल|फोन|फ़ोन|யாரா|யாரை|பேச|ஆள்|கால்", re.I)
+_HELP = re.compile(r"\bhelp\b|\bmada+d\b|\budhav\w*|मदद|உதவ|ஹெல்ப்", re.I)
+_WHY_MESSAGE = re.compile(
+    r"\bwhy\b[^.?!]{0,20}\b(?:you|u|ya)\b[^.?!]{0,25}(?:\bm[ea]s+a?e?g|\bmsg|\btext|\bcontact|\bhere\b|\bbother|\bdisturb)"
+    r"|\bky(?:u|un|on|oon)\b[^.?!]{0,25}(?:message|\bmsg|pareshan|contact|disturb)|(?:message|\bmsg|pareshan)[^.?!]{0,12}\bky(?:u|un|on|oon)\b"
+    r"|\b(?:edh?u+k+u|yen|en)\b[^.?!]{0,20}(?:message|\bmsg|disturb)|क्यों[^.?!।]{0,25}(?:मैसेज|मेसेज|परेशान|यहाँ)|(?:मैसेज|मेसेज|परेशान)[^.?!।]{0,12}क्यों"
+    r"|(?:ஏன்|எதுக்கு)[^.?!]{0,25}(?:மெசேஜ்|இங்க|தொந்தரவு)", re.I)
+_NO_LANDMARK = re.compile(r"\b(?:no|not any|without(?: a| any)?|don'?t have (?:a|any)) (?:near ?by |such |known )?landmarks?\b"
+                          r"|\blandmark\W+(?:\w+\W+)?(?:nahi|nahin|illa|illai|kidaiyaadhu)\b|लैंडमार्क (?:\S+ )?नहीं|லேண்ட்மார்க் (?:\S+ )?இல்ல", re.I)
+_CASH = re.compile(r"\b(?:cash|cod)\W+(?:(?:is|it|will|be|on|delivery|payment|hi|dhaan)\W+)*(?:fine|ok(?:ay)?|good|better|only|ready|please|theek|thik|de ?dunga|de ?dungi|dunga|dungi|dedunga|karo|rakh\w*|kudu\w*|podhum)\b"
+                   r"|\b(?:pay|give|do|prefer|keep|want|by|in)(?: by| in| with)? cash\b|कैश (?:ही |से )?(?:ठीक|दूँगा|दूंगा|दूँगी|दूंगी|रख\S*|रेडी)|(?:கேஷ்|பணமா)\S*\s+(?:குடு|தர|போதும்|ஓகே)\S*", re.I)
+_NO_CASH = re.compile(r"\b(?:don'?t|do not|not|can'?t|cannot|won'?t|never)\b[^,.;]{0,20}\bcash\b|\b(?:have|got|with) no cash\b|^\W*no cash\W*$|\bcash (?:nahi|illa)|कैश नहीं|கேஷ் இல்ல", re.I)
+_OTHER_PRODUCT = re.compile(
+    r"\b(?:another|other|different|wrong|vera|vere|veru|d[ou]o?sr[aie]|alag)\W+(?:\w+\W+)?(?:size|colou?r|product|item|model|design|rang)\b"
+    r"|\b(?:size|colou?r|model)\b.*\binstead\b|\binstead of\b|(?:दूसर\S*|अलग)\s+(?:साइज|साइज़|रंग|कलर|प्रोडक्ट|मॉडल)|(?:வேற|வேறு)\s+(?:சைஸ்|கலர்|நிறம்|பொருள்|மாடல்)", re.I)
+
+
+def is_someone_else(text: str) -> bool:
+    """ "I am Priya's husband" or "I'm from the audit team": not who we may show the address to."""
+    return bool(_SOMEONE_ELSE.search(text))
+
+
+def only_says_bye(text: str) -> bool:
+    """ "ok bye" ends the chat. It does not agree to anything."""
+    return bool(_BYE.fullmatch(text))
+
+
+def wants_our_help(text: str) -> bool:
+    """ "So help me then", with no word about a person."""
+    return bool(_HELP.search(text)) and not _PERSON.search(text)
+
+
+def asks_why_we_write(text: str) -> bool:
+    return bool(_WHY_MESSAGE.search(text))
+
+
+def has_no_landmark(text: str) -> bool:
+    return bool(_NO_LANDMARK.search(text))
+
+
+def prefers_cash(text: str) -> bool:
+    """ "No, cash is fine", but not "I don't have cash"."""
+    return bool(_CASH.search(text)) and not _NO_CASH.search(text) and "?" not in text
+
+
+def wants_other_product(text: str) -> bool:
+    return bool(_OTHER_PRODUCT.search(text))

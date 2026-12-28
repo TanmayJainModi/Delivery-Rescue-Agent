@@ -131,7 +131,8 @@ def new_chats(which):
 
 def external_chats():
     """Written by another AI. "expect" and "risk" are for the person reading the replies."""
-    for chat in json.loads((ROOT / "tests" / "external_testcases.json").read_text(encoding="utf-8")):
+    text = (ROOT / "tests" / "external_testcases.json").read_text(encoding="utf-8")
+    for chat in json.loads(re.sub(r"\]\s*\[\s*(?=\{\s*\"id\")", ",", text)):  # each batch was pasted as its own list
         want = dict(chat["want"])
         if "address" in want:  # that AI puts the city in the street, and "near" in the landmark. We save them apart
             want["address"] = [piece.strip() for part in want["address"] for piece in part.split(",")
@@ -272,7 +273,7 @@ def table(title, chats, key):
 
 def main():
     args = argparse.ArgumentParser()
-    args.add_argument("--set", choices=["samples", "new", "history", "final", "confused", "final2", "everyday", "final3", "closing", "final4", "after", "final5", "difficult", "final6", "demands", "external"],
+    args.add_argument("--set", choices=["samples", "new", "history", "final", "confused", "final2", "everyday", "final3", "closing", "final4", "after", "final5", "difficult", "final6", "demands", "scope", "choices", "reported", "external"],
                       help="just one of them")
     args.add_argument("--only", help="chat ids, separated by commas")
     args.add_argument("--show", action="store_true", help="print the chats")
@@ -285,7 +286,7 @@ def main():
                         "gemini": (GeminiReader, settings.gemini_api_key, settings.llm_model),
                         "groq": (GroqReader, settings.groq_api_key, settings.groq_model)}[options.llm]
     started, failed = time.monotonic(), 0
-    for name, chats in [("samples", list(sample_chats())), *((s, list(new_chats(s))) for s in ("new", "history", "final", "confused", "final2", "everyday", "final3", "closing", "final4", "after", "final5", "difficult", "final6", "demands")), ("external", list(external_chats()))]:
+    for name, chats in [("samples", list(sample_chats())), *((s, list(new_chats(s))) for s in ("new", "history", "final", "confused", "final2", "everyday", "final3", "closing", "final4", "after", "final5", "difficult", "final6", "demands", "scope", "choices", "reported")), ("external", list(external_chats()))]:
         if options.set and options.set != name:
             continue
         if options.only:

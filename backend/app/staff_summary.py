@@ -20,7 +20,7 @@ INTENTS = {
     "not_ordered": "says they didn't order it", "keep_order": "still wants the order", "yes": "says yes", "no": "says no",
     "question": "asks a question", "discount_or_refund": "asks for a discount or refund", "greeting": "says hello",
     "how_are_you": "asks how we are", "thanks": "says thank you", "friendly": "says something friendly, or goodbye",
-    "off_topic": "talks about something else", "abuse": "is angry", "frustrated": "is not happy with our replies", "opt_out": "wants no more messages",
+    "off_topic": "talks about something else", "cannot_do": "asks for something the agent can't do", "abuse": "is angry", "frustrated": "is not happy with our replies", "opt_out": "wants no more messages",
     "wrong_person": "says they are not the customer", "want_human": "wants to talk to a person",
     "confused": "doesn't understand us", "no_pincode": "doesn't know the pincode",
     "are_you_there": "asks if we can help", "language_problem": "wants another language",
@@ -37,7 +37,7 @@ QUESTIONS = {
 WRITTEN = {"en": "English", "hi": "Hindi", "hinglish": "Hinglish", "ta": "Tamil",
            "tamil_roman": "Tamil in English letters", "other": "a language we don't support"}
 OPEN = {
-    "ask_slot": "a delivery day and time", "ask_day": "a delivery day", "ask_time": "a time of day",
+    "ask_slot": "a delivery day and time", "ask_day": "a delivery day", "ask_time": "a time of day", "ask_which": "which of their choices",
     "ask_saved": "whether the address we have is right",
     "ask_address": "the address, landmark and pincode", "ask_line1": "the house number and street",
     "ask_house": "the house or flat number", "ask_landmark": "a landmark", "ask_pincode": "the pincode",

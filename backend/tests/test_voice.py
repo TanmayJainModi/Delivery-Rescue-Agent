@@ -66,10 +66,18 @@ def say(web, chat, call, words):
     return web.post(f"/api/voice/{chat}/say?call={call}", content=words.encode(), headers={"content-type": "audio/webm"})
 
 
+def pick_up(web, chat):
+    """Answers, and says it is them."""
+    return say(web, chat, answer(web, chat)["call"], "yes, speaking").json()
+
+
 def test_a_whole_call_books_once_and_ends(web, reader, tms, sessions, speech):
     chat = start(web)
-    first = answer(web, chat)
-    assert "automated assistant" in first["text"] and "Which day" in first["text"] and first["audio"] and not first["ended"]
+    who = answer(web, chat)
+    assert "automated assistant" in who["text"] and "speaking with Zubaida?" in who["text"]
+    assert "order" not in who["text"] and "Wakefit" not in who["text"]  # nothing before they confirm
+    first = say(web, chat, who["call"], "Yes, this is Zubaida.").json()
+    assert "Which day" in first["text"] and first["audio"] and not first["ended"]
     reader.next = form(intents=["new_slot"], day="any", slot="evening")
     plan = say(web, chat, first["call"], "any evening").json()
     assert plan["heard"] == "any evening" and "Shall I confirm" in plan["text"] and "DLV" not in plan["text"]
@@ -81,18 +89,18 @@ def test_a_whole_call_books_once_and_ends(web, reader, tms, sessions, speech):
         assert len(tms.shipment(db.get(Conversation, chat).awb)["timeline"]) == 1
     texts = [m["text"] for m in web.get(f"/api/chat/{chat}").json()["messages"]]
     assert "any evening" in texts and "yes" in texts
-    assert not any("Zubaida" in s or "DLV" in s for s in speech.spoken)
+    assert not any("Khan" in s or "DLV" in s for s in speech.spoken)
     assert web.post(f"/api/voice/{chat}/ring").status_code == 409  # nothing left to call about
 
 
 def test_an_address_is_asked_for_in_the_chat(web):
-    first = answer(web, start(web, "ADDRESS_ISSUE"))
+    first = pick_up(web, start(web, "ADDRESS_ISSUE"))
     assert first["ended"] and "in the chat" in first["text"]
 
 
 def test_a_saved_address_is_never_spoken(web, reader, sessions, speech):
     chat = start(web)
-    call = answer(web, chat)["call"]
+    call = pick_up(web, chat)["call"]
     with sessions() as db:
         line = db.get(Conversation, chat).ndr.address["line1"]
     reader.next = form(intents=["question"], questions=["address_on_file"])
@@ -121,7 +129,7 @@ def test_a_broken_voice_still_shows_the_words(web, speech):
     chat = start(web)
     speech.broken = True
     first = answer(web, chat)
-    assert first["audio"] is None and "Which day" in first["text"]
+    assert first["audio"] is None and "Zubaida" in first["text"]
 
 
 def test_romanised_chats_are_spoken_in_the_real_script(web):
@@ -172,3 +180,37 @@ def test_only_the_practice_page_can_ring_by_hand(client, sessions, reader, speec
     ("Pay here: https://pay.example/DLVS1", "en", "Pay here: the link is in your chat")])
 def test_speakable(text, language, spoken):
     assert voice.speakable(text, language) == spoken
+
+
+@pytest.mark.parametrize("words", ["No, wrong number", "I'm her brother"])
+def test_someone_else_hears_nothing_about_the_order(web, sessions, speech, words):
+    chat = start(web)
+    reply = say(web, chat, answer(web, chat)["call"], words).json()
+    assert reply["ended"] and "ask Zubaida" in reply["text"]
+    assert not any("order" in s or "Wakefit" in s for s in speech.spoken)
+    with sessions() as db:
+        assert db.get(Conversation, chat).staff_flag == "Someone else answered our call"
+
+
+def test_an_unclear_answer_is_asked_once_more(web):
+    chat = start(web)
+    call = answer(web, chat)["call"]
+    assert "yes or no" in say(web, chat, call, "hello? hello?").json()["text"]
+    assert say(web, chat, call, "what's the weather").json()["ended"]
+
+
+def test_stop_calling_counts_before_we_know_who_it_is(web, reader, sessions):
+    chat = start(web)
+    call = answer(web, chat)["call"]
+    reader.next = form(intents=["opt_out"])
+    assert say(web, chat, call, "Stop calling me.").json()["ended"]
+    with sessions() as db:
+        assert db.get(Conversation, chat).opted_out
+
+
+@pytest.mark.parametrize("words,them", [
+    ("Yes.", True), ("Yeah, speaking.", True), ("Speaking", True), ("हाँ, बोल रही हूँ।", True), ("जी", True), ("ஆமா, நான்தான்.", True),
+    ("Ananya here", True), ("No.", False), ("नहीं, गलत नंबर है।", False), ("இல்ல, தப்பான நம்பர்.", False), ("I'm her husband", False),
+    ("Hello?", None), ("who is this", None)])
+def test_is_customer(words, them):
+    assert voice.is_customer(words, "Ananya") is them

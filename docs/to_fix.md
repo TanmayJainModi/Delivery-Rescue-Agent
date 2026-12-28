@@ -114,6 +114,92 @@ Worst first. Problems 1 and 2 matter most, because a customer could miss their d
 
 **How it was fixed:** the agent now remembers a change that is with the team, asks "which day?" when none was given, and has a separate label for frustration. Tested with 12 new chats and 8 unseen ones (all right on the first run).
 
+## Fixed: the customer wants a different product
+
+Found on 28 December 2026, in practice chat DLVS76EC47D8 (1:07 pm).
+
+- [x] **It jumps to a return without answering the request.**
+  - Customer: "I want to change the order, I don't want kurta I want a shoe"
+  - Agent said: "We'll return your Wakefit Kurta order. It won't be delivered. Shall I confirm?"
+  - Should: say we can't change the product and that a new item has to be ordered from the brand. Then ask whether to deliver the kurta or return it. Plan a return only if they choose it.
+  - Cause: the agent has no label for "wants a different product", so only "I don't want kurta" was used.
+
+**How it was fixed:** the AI's instructions now list everything the platform is for, what it can do, what it can answer and what it can't do. Any other request gets the new label `cannot_do`: the agent says it can't do that, tells staff, and plans nothing. If the customer wants something in place of this product, it asks whether to deliver or return the parcel.
+
+## Fixed: a yes after a message the AI couldn't read
+
+Found on 28 December 2026, in test chats NEW39 and NEW43, while the AI service was refusing requests.
+
+- [x] **A later "yes" confirms the old plan, although the customer had just changed their mind.**
+  - Agent: "We'll return your order. Shall I confirm?"
+  - Customer: "no wait I want it. Send Wednesday morning"
+  - Agent: "Sorry, I'm having a problem right now, so our team will help you here."
+  - Customer: "yes". The agent then saved the return.
+  - Should: show the plan again and ask for a new yes, because we don't know what the unread message said.
+  - Rare: it needs all three AI services to fail on the same message.
+
+**How it was fixed:** the agent shows the plan again, and only a new yes books it.
+
+## Fixed: two choices in one message get mixed
+
+Test chat HIS04, failing for a long time. It ends in a booking for the wrong day.
+
+- [x] **Tamil in English letters: "naalaiku kaalai illa budhan maalai" (tomorrow morning or Wednesday evening) becomes tomorrow evening.**
+  - The customer then says "rendavadhu" (the second one). The agent shows tomorrow evening again, and books it after "seri" (okay).
+  - Should: ask "Tomorrow morning, or Wednesday evening?" and book only the one they choose.
+  - Causes: the AI misreads the message; our instructions explain "illa" only as "no", never as "or" (probably part of it, not tested); our form has room for only one day and one time.
+  - Plan: one line in the instructions about "illa", and our own code asks "Which one?" when a message has two days and two times.
+
+**How it was fixed:** our own code spots two choices in all five language styles, and the agent asks "Which one suits you?" with both listed.
+
+## Fixed: "why are you here" gets "Yes, I'm here"
+
+Found on 28 December 2026, 1:38 pm, in a practice chat.
+
+- [x] **The reply doesn't answer the question.**
+  - Customer: "why are you here"
+  - Agent said: "Yes, I'm here to help with this delivery. Do you still want it delivered, or should we return it?"
+  - Should: say who we are, which order this is about and why the delivery failed. Then ask the open question.
+  - Cause: our instructions put "why we are still here" under the label `are_you_there`, and that label has one fixed reply, which starts with "Yes". The AI followed the instructions.
+
+**How it was fixed:** the instructions now treat it as a question. The agent says who we are, which order this is and why the delivery failed.
+
+## Fixed: found with the 50 external test chats
+
+Found on 28 December 2026. 46 of 50 passed the automatic check, which looks only at what is saved. Worst first.
+
+- [x] **GEN047: the old street is saved instead of the new one.** The customer gives a new address with a pincode we don't serve, then only a new pincode. Our code then puts the old street back, because the customer had said earlier that the old address was right. The AI read the street and the pincode correctly. The customer then repeats the new address with "yes", and that is taken as a yes to the old street.
+- [x] **GEN042: we show the saved address to someone who says they are the customer's husband and from our audit team.** The automatic check passes this, because nothing is saved.
+- [x] **GEN044: "there is no landmark nearby" is ignored** when it comes with the full address, so we keep asking for a landmark.
+- [x] **GEN019: a switch to online payment after booking.** The test wants staff to handle it; we do it ourselves after a yes. But "ok bye" is taken as that yes.
+- [x] **GEN026: "so help me then" is passed to staff** instead of being answered.
+- [x] **GEN032: "who are you again? and why are you messaging me?"** gets "I don't have that information" for the second half. GEN027's first message has the same problem.
+- (left as it is) **GEN025: nothing is booked, because the customer never says yes to the full plan.** We think our behaviour is right: the plan was shown for the first time in the last reply.
+
+## Fixed: our own small sets, after the longer instructions
+
+- [x] **DIF20: "no cash is fine, tomorrow evening" keeps online payment in the plan.** The customer had asked for online payment first. The plan on screen says online, and a yes saves it. This chat passed before today's changes.
+- [x] **CNF16: "why are you still here, your job is done?" after a booking** gets "Sorry, I haven't been much help" as well as who we are.
+- [x] **SCO10: "I want another size" in Tamil** goes to staff, but we then ask for a day instead of "deliver or return?".
+
+## Fixed: two practice chats
+
+Found on 28 December 2026, 2:17 to 2:21 pm.
+
+- [x] **"wht is the matter? tell me fast"** got two apologies and no answer. Now: which order it is and why the delivery failed, then the plan again.
+- [x] **"First of all I'm divya"**, when the parcel is Meera's, got "I can only help with this delivery". Now: "This message is for Meera. If that's not you, please tell me", then our question.
+
+## To fix: "tell me fast" gets an apology
+
+Found on 28 December 2026, 5:13 pm, in a practice chat.
+
+- [ ] **A customer in a hurry is treated as unhappy with us.**
+  - We had just said who we are, which order it is and why it failed, and asked for a day and time.
+  - Customer: "tell me fast"
+  - Agent said: "Sorry, I haven't been much help. Tell me what you need, or write "person" and our team will answer here."
+  - Should: say it in one short line and ask again: "Your Wakefit Kurta order couldn't be delivered. Which day should we come, and morning, afternoon or evening?"
+  - Causes: the message was labelled `frustrated`, and the reply for that label leaves out our open question, so the customer doesn't know what to do next.
+
 ## Last check
 
 - [x] **Run the full 300-chat test once before submitting.** Done on 27 December 2026: 300 of 300 right.

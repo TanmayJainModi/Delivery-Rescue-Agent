@@ -53,7 +53,7 @@ First messages are written in advance and chosen by reason code. The pack has on
 - The city is worked out from the first 3 digits of the pincode, for the 10 pilot cities only (`backend/app/cities.py`). For other pincodes we ask, unless the customer named the city or it starts with the same 3 digits as the old address.
 - **The city check compares only city names.** "Koramangala, 302031" is not caught, because we have no list of areas. Small typos in city names are understood. Our own code compares; the LLM never sees the address or the pincode.
 - A place such as "shima mall" at the end of an address is taken as the landmark if its last word is on our list (mall, temple, hospital, bank and so on).
-- **More chats now reach staff.** Questions we can't answer, courier wishes and "I already paid" are all flagged. A flagged chat gets no reminder until staff handle it. Count these in week 1.
+- **More chats now reach staff.** Questions we can't answer, requests we can't do (another product or size, a bill, collecting it themselves), courier wishes and "I already paid" are all flagged. A flagged chat gets no reminder until staff handle it. Count these in week 1.
 - **The TMS has no field for courier notes,** so staff must pass them on themselves.
 - **A guessed pincode can't be fully checked.** If we serve it, we can only ask the customer to make sure it is right.
 
@@ -109,6 +109,7 @@ First messages are written in advance and chosen by reason code. The pack has on
 - The reason code chooses the type of chat. The remark only adds detail, and only when it fits that reason. (The sandbox gives its test deliveries mismatched remarks.)
 - STOP is checked by our own code first, on whole messages only. Other wording is judged by the LLM. "Band karo" alone could mean "cancel it", so the LLM decides.
 - "Stop wasting my time" and similar anger is not an opt-out, as in the sample chats.
+- The LLM is told everything the platform can do, can answer and can't do. A request beyond that is labelled `cannot_do`: we say we can't, tell staff and plan nothing.
 - The LLM only fills in a fixed form with labels. Our code works out dates and writes every reply.
 - If someone says it is the wrong number, we share no more order details and flag the chat.
 - If the TMS gives no language, the first message is in English. Then follow the customer.

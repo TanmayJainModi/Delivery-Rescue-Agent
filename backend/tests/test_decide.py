@@ -556,3 +556,19 @@ def test_never_choose_one_without_choices():
         assert not "\n".join(result.lines).rstrip().endswith("choose one:")
         if result.asked != "ask_slot":
             break
+
+
+@pytest.mark.parametrize("intents,asked", [(["yes", "cannot_do"], "confirm"), (["cannot_do"], "confirm"), (["no", "cannot_do"], "ask_keep"),
+                                           (["return_parcel", "cannot_do"], "ask_keep")])
+def test_asking_for_more_is_not_a_yes_and_keeps_the_plan(intents, asked):
+    plan = {"date": "2026-12-29", "slot": "morning"}
+    result = decide("confirm", plan, intents=intents)
+    assert not result.confirmed and result.asked == asked
+    assert "rto" not in result.draft and result.draft["slot"] == "morning"
+
+
+def test_a_new_pincode_keeps_the_new_street():
+    first = decide("ask_slot", {"address_ok": True}, {"ADDRESS_1": "10 Hill Road", "LANDMARK_1": "Lucky Hotel"}, intents=["fix_address"],
+                   address=["ADDRESS_1"], landmark="LANDMARK_1")
+    then = decide(first.asked, first.draft, {"PINCODE_1": "500001"}, intents=["fix_address"], pincode="PINCODE_1")
+    assert then.draft["line1"] == "10 Hill Road"

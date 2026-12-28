@@ -5,7 +5,7 @@ from datetime import datetime
 import pytest
 from sqlalchemy import create_engine, inspect, select, text
 
-from app.agent import BUT, CLOCK_TIME, NIGHT, YES_WORD, Agent, _about_the_address, _not_an_address, _tidy
+from app.agent import BUT, CLOCK_TIME, NIGHT, YES_WORD, Agent, _about_the_address, _missed_landmark, _not_an_address, _repeats_another_address, _tidy
 from app.accounts import Accounts
 from app.collector import Collector
 from app.config import Settings
@@ -224,7 +224,9 @@ def test_when_the_llms_are_down(agent, reader, chat, sessions):
     assert "having a problem" in agent.handle(chat, "kitna time lagega")[0]
     assert load(sessions, chat).staff_flag == "The agent could not read a message"
     calls = len(reader.saw)
-    agent.handle(chat, "yes")  # a plain yes still works
+    agent.handle(chat, "yes")  # we could not read their last message, so they see the plan once more
+    assert not load(sessions, chat).agreed
+    agent.handle(chat, "yes")  # needs no LLM
     assert load(sessions, chat).agreed and len(reader.saw) == calls
     reader.next = form(intents=["thanks"])
     agent.handle(chat, "thanks bhai ji")
@@ -402,3 +404,96 @@ def test_who_is_the_customer_shares_nothing_more(agent, reader, chat, sessions):
 def test_a_name_does_not_repeat_an_old_answer(agent, reader, chat):
     reader.next = form(intents=["question"], questions=["who_are_you"])
     assert "automated" not in " ".join(agent.handle(chat, "I'm Tanmay"))
+
+
+@pytest.mark.parametrize("words,yes", [("Evening.", False), ("tomorrow evening", False), ("kal shaam ko", False), ("शाम को", False), ("நாளை மாலை", False),
+                                       ("yes evening", True), ("evening is fine", True), ("भेज दो", True), ("haan kal", True), ("ok", True)])
+def test_a_time_alone_does_not_confirm_a_plan(words, yes):
+    assert ("yes" in _tidy(form(intents=["yes"]), words, "confirm").intents) is yes
+
+
+def test_a_request_we_cannot_do_goes_to_staff_and_plans_nothing(agent, reader, chat, sessions, tms):
+    reader.next = form(intents=["cannot_do", "return_parcel"])
+    reply = agent.handle(chat, "I don't want kurta, I want a shoe")[0]
+    assert "can't do that here, so I've told our team" in reply and reply.endswith("or should we return it?")
+    row = load(sessions, chat)
+    assert [r["reason"] for r in row.staff_reasons] == ["Customer asked for something the agent can't do"]
+    assert "rto" not in row.draft and tms.shipment("A0")["timeline"] == []
+    reader.next = form(intents=["cannot_do"])
+    assert agent.handle(chat, "then send a bag")[0].startswith("I've passed that to our team too.")
+
+
+def test_a_question_and_a_request_get_one_answer_each(agent, reader, chat):
+    reader.next = form(intents=["question", "cannot_do"], questions=["amount", "other"])
+    reply = agent.handle(chat, "how much is it, and send me the bill")[0]
+    assert "₹" in reply and reply.count("our team") == 1
+
+
+def test_an_insult_is_never_an_address(agent, reader, chat):
+    reader.next = form(intents=["fix_address"], address=["WORDS_1"])
+    assert agent.handle(chat, "useless idiots")[0].startswith("I'm sorry for the trouble.")
+
+
+@pytest.mark.parametrize("masked,label", [("[ADDRESS_1], [CITY_1], [WORDS_1], [PINCODE_1]", "WORDS_1"), ("[ADDRESS_1], not [WORDS_1]", None)])
+def test_a_landmark_the_llm_left_out_is_kept(masked, label):
+    parts = {"ADDRESS_1": "84 street", "WORDS_1": "shima mall"}
+    assert _missed_landmark(form(intents=["fix_address"], address=["ADDRESS_1"]), parts, masked) == label
+
+
+def test_two_choices_are_asked_about_and_only_the_chosen_one_is_booked(agent, reader, chat, tms, sessions):
+    with sessions() as db:
+        db.get(Conversation, chat).ndr.reason_code = "CUSTOMER_NOT_REACHABLE"
+        db.commit()
+    reader.next = form(intents=["new_slot"], day="tomorrow", slot="evening")  # what the LLM really made of it
+    reply = agent.handle(chat, "naalaiku kaalai illa budhan maalai")[0]
+    assert "Which one suits you?\n1. Tuesday 29 December, morning\n2. Wednesday 30 December, evening" in reply
+    assert "Which one" in agent.handle(chat, "yes")[0] and tms.shipment("A0")["timeline"] == []
+    reply = agent.handle(chat, "rendavadhu")[0]
+    assert "Wednesday 30 December, evening" in reply and "Shall I confirm?" in reply
+    agent.handle(chat, "yes")
+    assert tms.shipment("A0")["next_attempt"] == {"date": "2026-12-30", "slot": "evening"}
+
+
+def test_a_yes_after_an_unread_message_shows_the_plan_again(agent, reader, chat, tms):
+    reader.next = form(intents=["return_parcel"])
+    plan = agent.handle(chat, "return it")
+    reader.next = None  # every LLM is down
+    agent.handle(chat, "no wait I want it")
+    assert agent.handle(chat, "yes") == plan and tms.shipment("A0")["timeline"] == []
+    agent.handle(chat, "yes")
+    assert tms.shipment("A0")["timeline"] == ["rto"]
+
+
+def test_why_are_you_here_gets_the_reason(agent, reader, chat):
+    reader.next = form(intents=["question"], questions=["who_are_you", "why_failed"])
+    reply = agent.handle(chat, "why are you here")[0]
+    assert reply.startswith("I'm Dellivery's automated assistant") and "It's your" in reply and "Yes" not in reply
+
+
+def test_someone_else_is_not_shown_the_address(agent, reader, chat, sessions):
+    reader.next = form(intents=["question"], questions=["address_on_file", "parcel_number"])
+    with sessions() as db:
+        ndr = db.get(Conversation, chat).ndr
+        street, awb = ndr.address["line1"], ndr.awb
+    replies = agent.handle(chat, "i am her husband, what address do you have for her?")
+    reader.next = form(intents=["yes"])
+    replies += agent.handle(chat, "yes ok tell me")
+    assert "For privacy" in replies[0] and not any(street in r for r in replies) and awb not in replies[0]
+    assert "may not be the customer" in load(sessions, chat).staff_flag
+
+
+def test_another_name_hears_whose_message_it_is(agent, reader, chat, sessions):
+    with sessions() as db:
+        name = db.get(Conversation, chat).ndr.customer_name.split()[0]
+    reader.next = form(intents=["off_topic"])
+    reply = agent.handle(chat, "First of all I'm Tanmay")[0]
+    assert reply.startswith(f"Hello! This message is for {name}.") and reply.count("Hello") == 1
+
+
+def test_a_yes_with_another_street_is_a_correction():
+    draft = {"line1": "77 Purani Haveli", "landmark": "Lucky Hotel", "city": "Mumbai", "pincode": "400050"}
+    parts = {"ADDRESS_1": "10 Hill Road", "PINCODE_1": "400050"}
+    read = _repeats_another_address(form(intents=["yes"]), parts, "", "confirm", draft)
+    assert read.intents == ["fix_address"] and read.address == ["ADDRESS_1"]
+    same = {**draft, "line1": "10 Hill Road"}
+    assert _repeats_another_address(form(intents=["yes"]), parts, "", "confirm", same).intents == ["yes"]

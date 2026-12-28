@@ -68,7 +68,7 @@ The dangerous case: the TMS saves a booking, but its reply is lost. "It failed" 
 
 When the one reminder gets no answer, the chat goes to staff and the customer's page rings once. If they answer, `voice.py` turns speech into text, passes it to the **same agent**, and speaks the prepared reply. A yes on the phone books exactly like a yes in the chat, and everything said is also written there.
 
-Sound can't be masked like text, so the speech service hears whatever the customer says. The call therefore never asks for an address: it sends people to the chat. Our side never speaks a name, phone number or address. Calls are limited per chat and per day, and are off unless `VOICE_CALLS=true`.
+Sound can't be masked like text, so the speech service hears whatever the customer says. The call therefore never asks for an address: it sends people to the chat. It first asks "Am I speaking with Ananya?" and says nothing about the order until they confirm. Apart from that first name, our side never speaks private details. Calls are limited per chat and per day, and are off unless `VOICE_CALLS=true`.
 
 ## What is stored
 

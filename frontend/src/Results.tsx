@@ -1,7 +1,7 @@
 /* From docs/test_results.md. Change both together. */
 const TESTS = [
   { name: "The client's sample chats", now: 300, all: 300 },
-  { name: "Harder chats we wrote ourselves", now: 258, all: 259 },
+  { name: "Harder chats we wrote ourselves", now: 302, all: 302 },
 ];
 
 /** What our tests show. */
@@ -18,7 +18,7 @@ export const Results = () => (
     </div>
     <dl>
       <div><dt>1 booking</dt><dd>each time we lost a reply, said yes twice or took the parcel system down.</dd></div>
-      <div><dt>About ₹0.11</dt><dd>AI cost for each rescued parcel. The limit is ₹10.</dd></div>
+      <div><dt>About ₹0.13</dt><dd>AI cost for each rescued parcel. The limit is ₹10.</dd></div>
     </dl>
   </div>
 );

@@ -40,7 +40,7 @@ ADDRESS_KEYS = ("fixing_address", "line1", "landmark", "city", "said_city", "pin
                 "pin_tries", "pin_person", "no_house_number")
 # After these the answer alone is enough. They are not a failed try at our question
 NOT_AN_ANSWER = {"question", "greeting", "how_are_you", "thanks", "friendly", "off_topic", "are_you_there",
-                 "delivery_note", "explains", "discount_or_refund"}
+                 "delivery_note", "explains", "discount_or_refund", "cannot_do"}
 EXPLAIN = {"ask_slot": "explain_slot", "ask_day": "explain_slot", "ask_time": "explain_slot",
            "ask_payment": "explain_payment", "ask_keep": "explain_keep", "ask_open": "explain_keep",
            "confirm": "explain_confirm"}
@@ -93,13 +93,15 @@ class Decider:
                  contact: str = "", agreed: dict | None = None,
                  settled: str = "saved_already", asks_more: bool = False,
                  wants_change: bool = False, change_open: bool = False,
-                 use_old: bool = False, says_yes: bool = False):
+                 use_old: bool = False, says_yes: bool = False, choices: list[dict] | None = None):
         """check_pincode: True if we deliver there, False if not, None if the TMS didn't answer.
         agreed: what they have already confirmed in this chat.
         settled: what to say if they confirm the same thing again.
         asks_more: the message also asks for something, so it is not a clear yes.
         wants_change: their words ask for a different day or time, perhaps without saying which.
-        change_open: the team is still looking at an earlier change."""
+        change_open: the team is still looking at an earlier change.
+        choices: they gave two or three days and times, and we must ask which."""
+        self.choices = choices or []
         self.wants_change, self.change_open = wants_change, change_open
         self.use_old = use_old  # "forget the new address, use the old one"
         self.says_yes = says_yes  # a yes word next to details, such as "haan, 30 dec evening fix karo"
@@ -119,6 +121,7 @@ class Decider:
     def run(self) -> Decision:
         before, known = plan_of(self.draft), _known(self.draft)
         waiting = self.draft.get("change")
+        unread = self.draft.get("unread")  # we could not read a message since we showed the plan
         decision = self._decide()
         decision.cooperating = self.fixing
         if waiting and self.change_open:
@@ -131,10 +134,10 @@ class Decider:
         if intents == {"address_ok"} and not self.use_old and set(before) <= {"line1", "landmark", "city", "pincode"} and before.get("line1"):
             intents = {"yes"}  # "correct" to a plan that is only a new address
         clear_yes = (
-            self.asked == "confirm" and not self.asks_more and plan_of(self.draft) == before
+            self.asked == "confirm" and not self.asks_more and not unread and plan_of(self.draft) == before
             and intents & {"yes", "return_parcel", "not_ordered"}
             # "Yes, if you give a discount" and "yes, but the address is wrong" are not a yes
-            and not intents & {"no", "unclear", "discount_or_refund"}
+            and not intents & {"no", "unclear", "discount_or_refund", "cannot_do"}
             and not (decision.asked != "confirm" and "fix_address" in intents))
         if not clear_yes:
             return self._not_again(decision, known)
@@ -159,7 +162,8 @@ class Decider:
             return decision
         if intents & NOT_AN_ANSWER:  # small talk is not a failed answer, so it has its own count
             draft["chatting"] = draft.get("chatting", 0) + 1
-            if draft["chatting"] >= (2 if "question" in intents else 3) and (len(decision.lines) > 1 or "question" in intents):
+            answered = bool(intents & {"question", "cannot_do"})  # the caller adds that answer
+            if draft["chatting"] >= (2 if answered else 3) and (len(decision.lines) > 1 or answered):
                 decision.lines.remove(self.question)
             return decision
         draft["same"] = draft.get("same", 0) + 1
@@ -172,6 +176,8 @@ class Decider:
     def remind(self) -> Decision:
         """Our open question again, for a customer who went quiet."""
         draft, self.reminding = self.draft, True
+        if self.asked == "ask_which":
+            return self._next()
         if draft.get("date"):
             free = open_slots(date.fromisoformat(draft["date"]), self.now)
             if not free or draft.get("slot", free[0]) not in free:
@@ -184,6 +190,12 @@ class Decider:
     def _decide(self) -> Decision:
         intents = set(self.form.intents)
         returning = bool(intents & {"return_parcel", "not_ordered"})
+        not_this = "cannot_do" in intents and (returning or "no" in intents or self.asked in ("ask_change", "ask_open"))
+        if "cannot_do" in intents and returning:
+            # "Not the kurta, I want a shoe": we can't, so they must choose what happens to the kurta
+            returning = False
+            intents -= {"return_parcel", "not_ordered"}
+            self.form = self.form.model_copy(update={"intents": [i for i in self.form.intents if i in intents]})
         gave_address = bool(self.form.address or self.form.landmark or self.form.pincode
                             or self.asked in ("ask_city", "ask_which_city") and self._cities())
         fixing = bool(intents & FIXES or self.form.day or self.form.slot or gave_address)
@@ -191,6 +203,9 @@ class Decider:
         if self.fixing:
             self.draft.pop("closed", None)
             self.draft.pop("unclear", None)
+        if self.choices and self.agreed.get("date"):
+            self.flag = CHANGE  # staff can read both choices in the chat
+            return Decision("agreed", self.draft, [self.text["change_person"]], self.flag)
         if self.agreed and self._changes_agreed_plan(intents, returning, gave_address):
             return self._change_to_team()
         if (self.asked == "agreed" and self.wants_change and self.agreed.get("date")
@@ -208,6 +223,9 @@ class Decider:
             self.lines.append(self.text["no_discount"])
             if not fixing and not returning:
                 return self._repeat() if self.asked == "agreed" else self._ask("ask_keep")
+        if "cannot_do" in intents and not fixing and "abuse" not in intents:
+            # The caller has said that we can't, and told the team
+            return self._ask("ask_keep") if not_this and self.asked != "agreed" else self._repeat()
         if returning and self.agreed.get("rto"):
             return Decision("agreed", {}, [self._settled()])
         if returning:
@@ -296,7 +314,9 @@ class Decider:
             self.draft["cash"] = True
             self.draft.pop("prepaid", None)
             self.lines.append(self.text["cash"])
-        if self.form.day or self.form.slot:
+        if self.choices:
+            self._take_choices()
+        elif self.form.day or self.form.slot:
             self._take_slot()
         elif "new_slot" in intents or "pay_cash" in intents:
             self.draft["wants_slot"] = True
@@ -334,6 +354,8 @@ class Decider:
         if self.asked == "ask_landmark" and not self._whole_address() and draft.get("line1") and address and not landmark:
             address, landmark = "", address  # we asked for a landmark, so that is what this is
         saved_line = (self.ndr.address or {}).get("line1", "")
+        if address:
+            draft.pop("saved_was_ok", None)  # they moved on to another street
         if not address and saved_line and (any(p.startswith("OLDADDRESS") for p in self.parts)
                                            or draft.pop("saved_was_ok", None) and (landmark or form.pincode)):
             draft["line1"] = saved_line  # "77 Purani Haveli is right, only add a landmark"
@@ -472,8 +494,22 @@ class Decider:
         if problem:
             self.lines.append(problem)
 
+    def _open_choices(self) -> list[dict]:
+        return [c for c in self.draft.get("choices") or [] if c["slot"] in open_slots(date.fromisoformat(c["date"]), self.now)]
+
+    def _take_choices(self) -> None:
+        for key in ("date", "slot", "any_day"):
+            self.draft.pop(key, None)
+        self.draft["wants_slot"], self.draft["choices"] = True, self.choices
+        possible = self._open_choices()
+        if len(possible) == 1:  # the other can't be booked, so there is nothing to choose
+            self.draft.update(possible[0])
+        elif not possible:
+            self.lines.append(self.text["time_passed"])
+
     def _take_slot(self) -> None:
         draft, form = self.draft, self.form
+        draft.pop("choices", None)
         draft["wants_slot"] = True
         if form.slot in SLOTS:
             draft["slot"] = form.slot
@@ -521,6 +557,9 @@ class Decider:
             self.draft["only_yes"] = True
             self.lines.append(self.text["choose"])
             return self._repeat()
+        if self.asked == "ask_which":
+            self.lines.append(self.text["choose"])
+            return self._repeat()
         if self.asked == "ask_saved":
             self._use_saved_address()
             return None
@@ -548,6 +587,9 @@ class Decider:
         if self.asked in ("ask_keep", "ask_open"):
             self.draft = {"rto": "Customer does not want it"}
             return self._plan()
+        if self.asked == "ask_which":  # neither
+            self.draft.pop("choices", None)
+            return self._ask("ask_slot")
         if self.asked == "ask_saved":
             self.draft["fixing_address"] = True
             return self._ask("ask_address")
@@ -586,6 +628,9 @@ class Decider:
                 return self._ask("ask_city" if PIN_CITY.get(draft["pincode"][:3]) else "ask_which_city")
 
         if draft.get("wants_slot"):
+            if len(self._open_choices()) > 1:
+                return self._ask("ask_which")
+            draft.pop("choices", None)
             if not draft.get("date"):
                 # We can only offer days on which the chosen time is still open
                 return self._ask("ask_day" if draft.get("slot") or draft.get("too_far") or self.lines
@@ -633,6 +678,10 @@ class Decider:
             free = open_slots(date.fromisoformat(self.draft["date"]), self.now) \
                 if self.draft.get("date") else SLOTS
             return self.text[key].format(slots=slot_names(free, self.language))
+        if key == "ask_which":
+            return self.text[key].format(choices="\n".join(
+                f"{n}. {day_name(date.fromisoformat(c['date']), self.language)}, {slot_names([c['slot']], self.language)}"
+                for n, c in enumerate(self._open_choices(), 1)))
         if key == "ask_city":
             pincode = self.draft["pincode"]
             return self.text[key].format(pincode=pincode, pin_city=PIN_CITY[pincode[:3]], city=self.draft["said_city"])
@@ -651,6 +700,7 @@ class Decider:
 
     def _plan(self) -> Decision:
         plan = plan_text(self.draft, self.ndr, self.language)
+        self.draft.pop("unread", None)  # they see it again now
         if self.draft.get("line1") and self.draft.pop("pin_check", None):
             self.lines.append(self.text["pin_check"].format(pincode=self.draft["pincode"]))
         return Decision("confirm", self.draft, [*self.lines, plan], self.flag)
