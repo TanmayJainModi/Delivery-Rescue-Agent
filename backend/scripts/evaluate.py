@@ -52,7 +52,7 @@ from fake_tms import FakeTms  # noqa: E402
 SAMPLES = next(ROOT.parent.glob("*dellivery_pack*/sample_conversations.jsonl"), None)
 PIN = {"Mumbai": "400013", "Pune": "411001", "Delhi": "110001", "Lucknow": "226001", "Hyderabad": "500001",
        "Bengaluru": "560001", "Chennai": "600001", "Coimbatore": "641001", "Patna": "800001", "Jaipur": "302001"}
-TODAY = datetime.now(IST).date()
+TODAY = date(2026, 12, 27)  # fixed, because some test chats name a date such as "30 December"
 MONDAY = TODAY + timedelta(days=7 - TODAY.weekday())  # always in the future
 CLOCKS = {None: (MONDAY, 10), "5pm": (MONDAY, 17), "saturday": (MONDAY + timedelta(days=5), 10)}
 PHONE, NAME, OLD_LINE = "9812345670", "Priya Iyer", "77 Purani Haveli"

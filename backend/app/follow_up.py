@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .ask import ASK
 from .contact_rules import IST, record_opt_out, within_hours
-from .decide import Decider
+from .decide import Decider, Decision
 from .first_messages import order_name
 from .messaging import NO_REPLY, UNKNOWN_REASON, flag_for_staff, is_blocked, send_to_customer
 from .models import Conversation, Message, Ndr, TimelineEvent, as_utc
@@ -26,12 +26,17 @@ NOTHING_NEW = Form(intents=["unclear"], day=None, day_of_month=None, slot=None, 
                    pincode=None, questions=[], language_written="neutral", language_requested=None)
 
 
+def open_question(chat: Conversation, now: datetime) -> Decision:
+    """What we still need from them, asked again."""
+    return Decider(NOTHING_NEW, {}, chat.asked or first_question(chat.ndr), chat.draft, chat.ndr,
+                   chat.language, now, lambda _: None, agreed=chat.agreed).remind()
+
+
 def build_reminder(chat: Conversation, now: datetime) -> tuple[str, str, dict]:
     """(text, question now open, draft). Repeats only what is still missing, and offers
     new days if the slot they never confirmed has passed."""
     text, ndr = ASK[chat.language], chat.ndr
-    decision = Decider(NOTHING_NEW, {}, chat.asked or first_question(ndr), chat.draft, ndr,
-                       chat.language, now, lambda _: None, agreed=chat.agreed).remind()
+    decision = open_question(chat, now)
     name = next(iter((ndr.customer_name or "").split()), "")
     lines = [text["remind"].format(name=name, order=order_name(ndr)) if name
              else text["remind_no_name"].format(order=order_name(ndr))]
@@ -46,8 +51,11 @@ class FollowUp:
     def __init__(self, sessions: sessionmaker, client: TmsClient,
                  lock_for: Callable[[str], AbstractContextManager], *,
                  remind_after: timedelta, hand_over_after: timedelta, start_hour: int, end_hour: int,
-                 only_test_chats: bool = False, clock: Callable[[], datetime] = lambda: datetime.now(IST)):
-        """lock_for: the agent's lock for one chat, so a reminder can't cross a reply."""
+                 only_test_chats: bool = False, ring: Callable[[Session, Conversation], None] | None = None,
+                 clock: Callable[[], datetime] = lambda: datetime.now(IST)):
+        """lock_for: the agent's lock for one chat, so a reminder can't cross a reply.
+        ring: starts a voice call on their page, if calls are switched on."""
+        self._ring = ring
         self._sessions, self._client, self._lock_for, self._clock = sessions, client, lock_for, clock
         self._remind_after, self._hand_over_after = remind_after, hand_over_after
         self._hours = (start_hour, end_hour)
@@ -76,7 +84,10 @@ class FollowUp:
                 if needs_reminder:
                     self._remind(db, chat, shipment, now)
                 else:
+                    # The team gets it now, as agreed. The one call may still solve it for them
                     flag_for_staff(db, chat, NO_REPLY)
+                    if self._ring and not chat.called_at and (chat.is_test or within_hours(now, *self._hours)):
+                        self._ring(db, chat)
                 db.commit()
         return len(due)
 

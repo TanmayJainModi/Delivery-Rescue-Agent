@@ -11,7 +11,8 @@ LABELS = {
     "CUSTOMER_OPTED_OUT": "Customer opted out", "TMS_OPT_OUT_SAVED": "Opt-out saved in the TMS",
     "TMS_ADDRESS_SAVED": "Address saved in the TMS", "TMS_ONLINE_PAYMENT_SAVED": "Online payment saved in the TMS",
     "TMS_DELIVERY_BOOKED": "Delivery booked in the TMS", "TMS_RETURN_SAVED": "Return saved in the TMS",
-    "TMS_REFUSED": "The TMS refused an update", "REMINDER_SENT": "Reminder sent", "MESSAGE_BLOCKED": "Unsafe message blocked",
+    "TMS_REFUSED": "The TMS refused an update", "REMINDER_SENT": "Reminder sent", "CALL_OFFERED": "Voice call ringing", "CALL_ANSWERED": "Call answered",
+    "CALL_DECLINED": "Call declined", "CALL_ENDED": "Call ended", "MESSAGE_BLOCKED": "Unsafe message blocked",
     "TAKEN_OVER": "Taken over", "GIVEN_BACK": "Given back to the agent", "HANDLED": "Marked as handled",
     "STAFF_FIX": "Fix by staff",
 }

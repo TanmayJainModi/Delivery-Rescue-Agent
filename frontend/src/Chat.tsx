@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { Call } from "./Call";
 import { Mark } from "./Page";
 import "./chat.css";
 
 type Message = { id: number; sender: "agent" | "customer" | "staff"; text: string; at: string;
   llm_saw?: string; understood?: Record<string, unknown> };
 type Event = { at: string; what: string; detail: string };
-type ChatData = { brand: string; language: string; demo: boolean; messages: Message[] };
+type ChatData = { brand: string; language: string; demo: boolean; voice: boolean; ringing: boolean; messages: Message[] };
 
 const show = (options: Intl.DateTimeFormatOptions) => (at: string) =>
   new Date(at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", ...options });
@@ -30,6 +31,8 @@ export function Chat({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [history, setHistory] = useState<Event[]>([]);  // demo only
   const [behind, setBehind] = useState(false);  // on a phone the panel opens with a button
+  const [calling, setCalling] = useState(false);
+  const closeCall = useCallback(() => setCalling(false), []);
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLInputElement>(null);
 
@@ -47,6 +50,9 @@ export function Chat({ id }: { id: string }) {
     const timer = setInterval(refresh, 2000);
     return () => clearInterval(timer);
   }, [refresh]);
+
+  const ringing = chat?.ringing;
+  useEffect(() => { if (ringing) setCalling(true); }, [ringing]);
 
   const count = chat?.messages.length ?? 0;
   const demo = chat?.demo;
@@ -70,6 +76,15 @@ export function Chat({ id }: { id: string }) {
     } finally {
       setSending("");
       box.current?.focus();
+    }
+  }
+
+  async function stayQuiet() {
+    try {
+      await api(`/voice/${id}/ring`, {});
+      await refresh();
+    } catch (e) {
+      setError((e as Error).message);
     }
   }
 
@@ -116,6 +131,9 @@ export function Chat({ id }: { id: string }) {
           <div ref={end} />
         </main>
         {error && <p className="error" role="alert">{error}</p>}
+        {demo && chat.voice && !calling && !sending && messages.at(-1)?.sender === "agent" && (
+          <button type="button" className="call-me" onClick={stayQuiet}>Don't reply, and get a voice call</button>)}
+        {calling && <Call id={id} brand={chat?.brand ?? ""} onClose={closeCall} />}
         <form onSubmit={send}>
           <input ref={box} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000}
                  placeholder="Message" aria-label="Message" autoComplete="off" autoFocus />

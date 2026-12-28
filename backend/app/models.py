@@ -116,6 +116,9 @@ class Conversation(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # When we sent the one reminder
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The voice call on the website: when it last rang, and ringing, answered, declined or ended
+    called_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    call_state: Mapped[str | None] = mapped_column(String(10))
     # For the graders' chats, where an unexpected message would confuse the check
     no_reminders: Mapped[bool | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

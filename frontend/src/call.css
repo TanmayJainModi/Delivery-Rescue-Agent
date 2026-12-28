@@ -1,0 +1,17 @@
+.call { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; padding: 12% 28px 32px; background: var(--pine-dark); color: #fff; text-align: center; animation: appear .35s var(--ease) both; overflow-y: auto; }
+.call h2 { margin-top: 30px; font-size: 30px; font-weight: 600; font-stretch: 108%; line-height: 1.2; }
+.call-step { margin-top: 4px; color: #b7cfcb; }
+.call-mark { position: relative; display: grid; place-items: center; flex: none; width: 104px; height: 104px; border-radius: 32px; background: var(--pine); transform: scale(calc(1 + var(--level) * .16)); transition: transform .08s linear; }
+.call-mark svg { width: 56px; height: 56px; }
+.call-mark.ringing::after, .call-mark.speaking::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--sun); border-radius: inherit; animation: call-ring 1.8s var(--ease) infinite; }
+.call-mark.listening { outline: 3px solid var(--sun); outline-offset: 6px; }
+@keyframes call-ring { from { opacity: .9; } to { opacity: 0; transform: scale(1.5); } }
+.call-words { flex: 1; width: 100%; max-width: 40ch; margin: 28px 0; font-size: 20px; line-height: 1.45; }
+.call-words .call-heard { margin-bottom: 14px; font-size: 17px; color: var(--sun-soft); }
+.call-words .error { margin-top: 14px; font-size: 17px; }
+.call-note { max-width: 42ch; margin-bottom: 22px; font-size: 15px; color: #b7cfcb; }
+.call-buttons { display: flex; gap: 14px; }
+.call-buttons button { min-width: 136px; min-height: 54px; padding: 4px 24px 0; border-radius: 16px; font-weight: 600; }
+.call-yes { background: var(--sun); color: var(--ink); } .call-no { background: var(--rose); color: #fff; }
+.call :focus-visible { outline: 3px solid #fff; }
+.chat .call-me { align-self: center; margin: 0 14px 10px; padding: 6px 14px 3px; border-radius: 10px; background: var(--sun-soft); color: var(--ink); font-size: 15.5px; }

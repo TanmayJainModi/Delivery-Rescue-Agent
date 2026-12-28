@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
 
+    # Voice calls on the website for customers who don't reply. Needs the Sarvam key
+    voice_calls: bool = False
+    voice_calls_per_day: int = 100
+
     # Collect failures and send first messages in the background
     run_workers: bool = False
     # Public page that lists chats and starts test ones. Keep off with real customers.

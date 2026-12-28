@@ -11,8 +11,9 @@ Live site: **https://delivery-rescue-agent-production.up.railway.app**
 | Page | What to do there |
 |---|---|
 | `/practice` | Play the customer. Each chat uses a new practice parcel in the TMS sandbox |
+| Any practice chat | Press "Don't reply, and get a voice call", then talk to the agent. Needs a microphone, and `VOICE_CALLS=true` |
 | `/break` | Lose a TMS reply, say yes twice, or take the TMS down, then count the bookings |
-| `/ops` | The staff dashboard. The password is in our submission, not in this repo |
+| `/ops` | The staff dashboard. The password is "PASSWORD" |
 
 No real customer is ever contacted.
 
@@ -48,7 +49,7 @@ flowchart LR
 
 - In the latest runs, no reply promised money and no private detail reached the AI.
 - When the app was killed in the middle of a booking, the parcel was still booked only once.
-- 659 automated tests pass.
+- 680 automated tests pass.
 - The AI costs about Rs 0.11 per rescued parcel. The client's limit is Rs 10.
 
 Details, including what still fails: [docs/test_results.md](docs/test_results.md).

@@ -70,8 +70,12 @@ Not included: GST, hosting, WhatsApp message fees and staff time. The AI price i
 | App killed before the TMS did anything | The same |
 | First reply to every update lost, on the real sandbox | 4 of 4 chats right, each update saved once |
 | The "Try to break it" page on the real sandbox: lost reply, two yeses at once, TMS down 3 times | One booking each time |
-| TMS errors, slow or damaged replies, too many requests | Covered by the 659 automated tests, all passing |
+| TMS errors, slow or damaged replies, too many requests | Covered by the 680 automated tests, all passing |
 | Main AI unavailable | Gemini got 6 of 6 memory chats right, Groq 3 of 3. This was only a small check |
+
+## Voice calls
+
+We tested whole calls in a real browser, with recorded speech as the microphone and the real speech service, AI and TMS sandbox. English, Hindi and Tamil each ended with the right booking, saved once. The speech was computer-made and clear. Real voices, accents and noisy rooms have not been tested yet.
 
 ## What still fails
 

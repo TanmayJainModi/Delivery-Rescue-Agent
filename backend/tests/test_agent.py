@@ -369,7 +369,7 @@ def test_a_helper_is_not_a_wrong_person():
 
 
 @pytest.mark.parametrize("text,yes", [
-    ("haan 30 dec evening fix karo", True), ("yes confirm tomorrow evening", True), ("हाँ कल शाम पक्का", True),
+    ("haan 30 dec evening fix karo", True), ("yes confirm tomorrow evening", True), ("हाँ कल शाम पक्का", True), ("हाँ, कल शाम को भेज दो", True), ("जी, भेज दो", True), ("ஆம், நாளை மாலை", True), ("हाँ लेकिन सुबह", False),
     ("haan but subah", False), ("yes if he calls first", False), ("not final", False), ("ok evening?", False),
     ("tomorrow evening", False), ("haan evening mat bhejna", False)])
 def test_a_yes_with_details(text, yes):

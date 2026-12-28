@@ -207,3 +207,15 @@ def test_blocked_customers_new_failure_goes_to_staff_without_a_message(client, s
         chats = db.scalars(select(Conversation)).all()
         assert {c.awb for c in chats} == {"A0", "A1"} and not db.scalars(select(Message)).all()
         assert all(c.opted_out and "Do not message" in c.staff_flag for c in chats)
+
+
+def test_no_answer_rings_once_and_goes_to_the_team(sessions, chat, quiet_for, follow):  # noqa: F811
+    from app.voice import ring
+    follow._ring = ring
+    quiet_for(HOUR)  # the reminder
+    with sessions() as db:
+        assert not db.get(Conversation, chat).called_at
+    quiet_for(HOUR)
+    with sessions() as db:
+        row = db.get(Conversation, chat)
+        assert row.call_state == "ringing" and row.staff_flag == "No reply after our reminder"

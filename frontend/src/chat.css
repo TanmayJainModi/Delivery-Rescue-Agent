@@ -1,6 +1,6 @@
 .stage { display: grid; grid-template-columns: minmax(0, 500px) 340px; justify-content: center; gap: 56px; height: 100dvh; padding: 24px; background: var(--mist); }
 .stage.alone { grid-template-columns: minmax(0, 500px); }
-.chat { display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-radius: 22px; background: var(--paper); box-shadow: 0 24px 60px -24px #0a383559; }
+.chat { position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-radius: 22px; background: var(--paper); box-shadow: 0 24px 60px -24px #0a383559; }
 .chat header { display: flex; align-items: center; gap: 13px; padding: 14px 18px; background: var(--pine-dark); color: #fff; }
 .chat h1 { font-size: 19px; font-weight: 600; font-stretch: 106%; line-height: 1.2; } .chat header p { font-size: 15px; line-height: 1.3; color: #b7cfcb; }
 .chat .back { display: grid; place-items: center; width: 34px; height: 34px; margin-left: -8px; border-radius: 10px; color: inherit; transition: background .2s; } .chat .back:hover { background: #ffffff1f; }

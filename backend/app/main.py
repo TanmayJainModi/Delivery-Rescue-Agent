@@ -24,6 +24,7 @@ from .models import Conversation, Message, as_utc
 from .ops import create_ops_api
 from .tms import Priority, TmsClient, TmsError
 from .understand.llm import BackupReader, GeminiReader, make_reader
+from .voice import VoiceCalls, is_ringing, ring
 from .whatsapp import WhatsApp
 
 # Some Windows setups label .js files as plain text, and browsers then refuse to run them.
@@ -48,17 +49,18 @@ class BreakIt(BaseModel):
 
 def create_app(settings: Settings = default_settings, client: TmsClient | None = None,
                reader: GeminiReader | BackupReader | None = None,
-               break_transport=None, whatsapp_transport=None) -> FastAPI:
+               break_transport=None, whatsapp_transport=None, speech_transport=None) -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     sessions = make_session_factory(settings.database_url)
     client = client or TmsClient(settings.tms_api_key, settings.tms_base_url)
     accounts = Accounts(sessions, reader or make_reader(settings), settings, client)
     agent, first_contact = accounts.main.agent, accounts.main.first_contact
+    voice_on = settings.voice_calls and bool(settings.sarvam_api_key)
     follow_up = FollowUp(
         sessions, client, agent.lock_for, remind_after=timedelta(minutes=settings.remind_after_minutes),
         hand_over_after=timedelta(minutes=settings.hand_over_after_minutes),
         start_hour=settings.message_start_hour, end_hour=settings.message_end_hour,
-        only_test_chats=not settings.run_workers)
+        only_test_chats=not settings.run_workers, ring=ring if voice_on else None)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -92,7 +94,8 @@ def create_app(settings: Settings = default_settings, client: TmsClient | None =
             messages = db.scalars(select(Message).order_by(Message.id)
                                   .where(Message.conversation_id == conversation_id))
             return {"brand": conversation.ndr.brand, "language": conversation.language,
-                    "demo": settings.demo_page,
+                    "demo": settings.demo_page, "voice": voice_on,
+                    "ringing": voice_on and is_ringing(conversation),
                     "messages": [_show(m, settings.demo_page) for m in messages]}
 
     @app.post("/api/chat/{conversation_id}/messages", status_code=201)
@@ -104,6 +107,8 @@ def create_app(settings: Settings = default_settings, client: TmsClient | None =
         return {"messages": [{"text": reply} for reply in account.agent.handle(conversation_id, body.text)]}
 
     app.include_router(create_ops_api(sessions, accounts, settings))
+    if voice_on:
+        app.include_router(VoiceCalls(sessions, accounts, settings, speech_transport).api())
     if settings.eval_doors:
         app.include_router(create_eval_api(sessions, accounts, settings))
 

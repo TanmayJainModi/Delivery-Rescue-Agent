@@ -64,6 +64,12 @@ The dangerous case: the TMS saves a booking, but its reply is lost. "It failed" 
 | Regular checks instead of webhooks | Works even when alerts are dropped | A short delay before the first message |
 | Three AI services in a row | A failure at one doesn't stop the chats | Three services to keep an eye on |
 
+## Voice calls on the website
+
+When the one reminder gets no answer, the chat goes to staff and the customer's page rings once. If they answer, `voice.py` turns speech into text, passes it to the **same agent**, and speaks the prepared reply. A yes on the phone books exactly like a yes in the chat, and everything said is also written there.
+
+Sound can't be masked like text, so the speech service hears whatever the customer says. The call therefore never asks for an address: it sends people to the chat. Our side never speaks a name, phone number or address. Calls are limited per chat and per day, and are off unless `VOICE_CALLS=true`.
+
 ## What is stored
 
 - **Parcels and chats:** the failure, language, plan so far, what was agreed and why staff are needed.
@@ -77,6 +83,8 @@ Keys live only in environment variables. TMS keys sent to the test addresses sta
 ## Known limits
 
 - Hiding addresses uses rules, so an oddly written one can slip through.
+- A customer may still say an address aloud during a voice call, and the speech service would hear it.
+- The voice call rings only while the customer has the chat page open. It is not a phone call.
 - Staff share one password.
 - WhatsApp code exists (`whatsapp.py`), but it is not offered to users: Twilio's trial does not deliver our replies.
 

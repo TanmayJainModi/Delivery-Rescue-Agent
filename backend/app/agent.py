@@ -64,7 +64,8 @@ FOR_SOMEONE = re.compile(r"\b(?:madam|maam|sir|boss|maid|kaamwali|servant|helper
 NOT_THEIRS = re.compile(r"\bwrong|\bgalat|\bnumber|\bno such|don'?t know|nahi jaant|गलत|ग़लत|नंबर|नहीं जानत|நம்பர்|தப்பா|தவற|தெரியாது|thappu|theriyaadh?u", re.I)
 SCAM = re.compile(r"\bscam|\bfraud|\bfake\b|\bproof\b|\bgenuine|\bdhokha|फ्रॉड|धोखा|மோசடி", re.I)
 SAD_NEWS = re.compile(r"passed away|\bdeath\b|\bfuneral|\bdehant|\bguzar ga|\badmit(?:ted)?\b|\baccident\b|मृत्यु|देहांत|निधन|गुज़?र ग|एडमिट|एक्सीडेंट|இறந்து|காலமான|விபத்து|\biranth?dhu|\bsaavu", re.I)
-YES_WORD = re.compile(r"^\W*(?:yes|yeah|yep|ok|okay|haan|ha|han|ji|aama\w*|seri|sari|हाँ|हां|जी|ஆம்|ஆமா\w*|சரி)\b|\b(?:confirm(?:ed)?|pakka|fix|final|done)\b|पक्का|कन्फर्म|உறுதி", re.I)
+# (?!\w), not \b: Hindi and Tamil words often end in a vowel sign, where \b does not work
+YES_WORD = re.compile(r"^\W*(?:yes|yeah|yep|ok|okay|haan|ha|han|ji|aama\w*|seri|sari|हाँ|हां|जी|ஆம்|ஆமா\w*|சரி)(?!\w)|\b(?:confirm(?:ed)?|pakka|fix|final|done)\b|पक्का|कन्फर्म|உறுதி", re.I)
 BUT = re.compile(r"\b(?:no|not|nahi|nahin|mat|but|lekin|par|if|agar|only if|wait|instead|change|illa|aana|don'?t|vend[a]+m)\b|\?|नहीं|मत|लेकिन|अगर|பில்லை|இல்லை|வேண்டாம்|ஆனா", re.I)
 INSULT = re.compile(r"\bidiots?\b|\bstupid|\buseless|\bdumb\b|\bbakwas|\bbewa?kuf|\bbewa?koof|\bgadh[ae]\b|\bmuttaal|बेवकूफ|बकवास|முட்டாள்", re.I)
 ASKS_WHICH = re.compile(r"\bwh(?:at|ich)\b|\bkaun ?s|\bkya hai|\bendha\b|\benna\b|कौन|क्या है|எந்த|என்ன", re.I)
