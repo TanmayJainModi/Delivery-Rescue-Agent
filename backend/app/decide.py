@@ -93,14 +93,17 @@ class Decider:
                  contact: str = "", agreed: dict | None = None,
                  settled: str = "saved_already", asks_more: bool = False,
                  wants_change: bool = False, change_open: bool = False,
-                 use_old: bool = False, says_yes: bool = False, choices: list[dict] | None = None):
+                 use_old: bool = False, says_yes: bool = False, choices: list[dict] | None = None,
+                 hurry: bool = False):
         """check_pincode: True if we deliver there, False if not, None if the TMS didn't answer.
         agreed: what they have already confirmed in this chat.
         settled: what to say if they confirm the same thing again.
         asks_more: the message also asks for something, so it is not a clear yes.
         wants_change: their words ask for a different day or time, perhaps without saying which.
         change_open: the team is still looking at an earlier change.
-        choices: they gave two or three days and times, and we must ask which."""
+        choices: they gave two or three days and times, and we must ask which.
+        hurry: they only want the short version."""
+        self.hurry = hurry
         self.choices = choices or []
         self.wants_change, self.change_open = wants_change, change_open
         self.use_old = use_old  # "forget the new address, use the old one"
@@ -155,7 +158,7 @@ class Decider:
     def _not_again(self, decision: Decision, known: dict) -> Decision:
         """Never the same question a third time: a person helps instead."""
         intents, draft = set(self.form.intents), decision.draft
-        if (decision.asked != self.asked or decision.asked in ("agreed", "confirm", "ask_pincode") or not self.question
+        if (self.hurry or decision.asked != self.asked or decision.asked in ("agreed", "confirm", "ask_pincode") or not self.question
                 or _known(draft) != known or intents & {"confused", "no_pincode", "language_problem"}):
             draft.pop("same", None)
             draft.pop("chatting", None)
@@ -217,6 +220,13 @@ class Decider:
             self.flag = "Customer said no after confirming"
             return Decision("agreed", {}, [self.text["change_person"]], self.flag)
 
+        if self.hurry:
+            if self.asked != "agreed":
+                self.lines.append(self.text["in_short"].format(order=order_name(self.ndr)))
+                return self._repeat()
+            planned = self.agreed.get("date") and self.settled == "saved_already" and not self.change_open
+            return Decision("agreed", self.draft, [answer("when_delivery", self.ndr, self.language, self.agreed)
+                                                   if planned else self._settled()], self.flag)
         if "no_pincode" in intents and not returning and not self.form.pincode and self.asked != "agreed":
             return self._help_with_pincode(gave_address)
         if "discount_or_refund" in intents:
@@ -757,7 +767,8 @@ class Decider:
         self.draft["frustrated"] = self.draft.get("frustrated", 0) + 1
         if self.draft["frustrated"] >= 2:
             return Decision(self.asked, self.draft, [REPLIES[self.language]["person"]], FRUSTRATED)
-        return Decision(self.asked, self.draft, [self.text["not_helpful"]], self.flag)
+        self.lines.append(self.text["not_helpful"])
+        return self._repeat()  # so they still know what we need
 
     def _repeat(self) -> Decision:
         if self.asked == "agreed":  # nothing is open, so there is nothing to repeat

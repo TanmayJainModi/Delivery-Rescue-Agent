@@ -129,3 +129,37 @@ def prefers_cash(text: str) -> bool:
 
 def wants_other_product(text: str) -> bool:
     return bool(_OTHER_PRODUCT.search(text))
+
+
+_HURRY = re.compile(
+    r"\b(?:tell|say|speak|explain|answer)\b[^.?!]{0,15}\b(?:fast|faster|quick|quickly|asap|soon)\b|\b(?:quickly|just|fast) (?:tell|say|explain)\b"
+    r"|\b(?:come|get) to the point\b|\b(?:in short|make it (?:short|quick)|be quick|keep it short)\b"
+    r"|\bjald[iy]+ (?:se )?(?:bol\w*|bata\w*|kah\w*)|\b(?:bol\w*|bata\w*) jald[iy]\b|\b(?:kaam|mudde) ki baat\b|\bmudde pe\b"
+    r"|\bs[ie]+k+iram[ao]? (?:sol+\w*)|\bsol+\w* s[ie]+k+iram|जल्दी (?:से )?(?:बोल|बता|कह)|काम की बात|मुद्दे|சீக்கிரம\S* (?:சொல்|சொன்)\S*", re.I)
+
+
+def is_in_a_hurry(text: str) -> bool:
+    """ "Tell me fast": they want the short version. It is not a complaint about us."""
+    return bool(_HURRY.search(text))
+
+
+_RETURN = r"(?:\breturn(?:s|ed|ing)?\b(?! to\b)|\b[wv]a+pa?s\b|\bthiruppi\b|वापस|रिटर्न|ரிட்டர்ன்|திருப்பி)"
+_HOW = (r"(?:\bwhat if\b|\bwhat happens\b|\bprocess\b|\bprocedure\b|\bpolicy\b|\bhow (?:do|does|to|can|will|would|should)\b|\bkaise\b|\bagar\b[^.?!]{0,40}\btoh?\b|\beppadi\b"
+        r"|कैसे|प्रोसेस|अगर|எப்படி)")
+_ABOUT_RETURNS = re.compile(rf"{_HOW}[^.?!]{{0,50}}{_RETURN}|{_RETURN}[^.?!]{{0,30}}(?:\bprocess\b|\bprocedure\b|\bpolicy\b|\bkaise\b|\beppadi\b|कैसे|प्रोसेस|எப்படி)", re.I)
+_LET_ME_ASK = re.compile(
+    r"\W*(?:(?:ok(?:ay)?|acc?h?a+|sun[oi]\w*|hey|hi|wait|bhai|bro|अच्छा|सुनो|சரி)\W+)*"
+    r"(?:(?:can|may|could) i ask (?:you )?(?:something|a question|one (?:thing|question))|i have (?:a|one) (?:question|doubt|query)|(?:just )?one (?:question|doubt)|tell me one thing"
+    r"|ek (?:baat|cheez|sawaa?l|question|doubt)(?: (?:batao|bataiye|bata do|bolo|boliye|poochu|puchu|poochna (?:hai|tha)|puchna (?:hai|tha)|hai))?|oru (?:kelvi|doubt|vishayam)(?: \w+)?"
+    r"|एक (?:बात|सवाल)(?: (?:बताओ|बताइए|बताइये|पूछूँ|पूछना है|है))?|ஒரு (?:கேள்வி|சந்தேகம்|விஷயம்)(?: \S+)?)"
+    r"(?:\W+(?:please|pls|bhai|bro|na))?\W*", re.I)
+
+
+def asks_about_returns(text: str) -> bool:
+    """ "What if I have to return it?" or "what is the process?": a question, not yet a return."""
+    return bool(_ABOUT_RETURNS.search(text))
+
+
+def only_says_they_have_a_question(text: str) -> bool:
+    """ "Ek baat batao": the question itself comes next."""
+    return bool(_LET_ME_ASK.fullmatch(text))

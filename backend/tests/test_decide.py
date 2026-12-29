@@ -479,7 +479,7 @@ def test_a_change_after_booking_is_asked_for_and_remembered():
 
 def test_frustration_is_not_abuse():
     first = decide(intents=["frustrated"])
-    assert "haven't been much help" in said(first) and first.asked == "ask_slot" and not first.flag
+    assert "haven't been much help" in said(first) and first.asked == "ask_slot" and not first.flag and "Which day" in said(first)
     assert decide(draft=first.draft, intents=["frustrated"]).flag
 
 

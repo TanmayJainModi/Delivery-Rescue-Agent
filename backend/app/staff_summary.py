@@ -29,7 +29,7 @@ INTENTS = {
 }
 SMALL = {"yes", "no", "greeting", "how_are_you", "thanks", "friendly", "off_topic", "are_you_there", "not_now", "unclear"}
 QUESTIONS = {
-    "which_order": "which order this is", "amount": "how much to pay", "why_failed": "why it failed",
+    "which_order": "which order this is", "returns": "how a return works", "amount": "how much to pay", "why_failed": "why it failed",
     "when_attempted": "when we tried", "address_on_file": "which address we have", "parcel_number": "the parcel number",
     "when_delivery": "when it will come", "who_are_you": "who we are", "summary": "all order details",
     "other": "something we have no answer for",

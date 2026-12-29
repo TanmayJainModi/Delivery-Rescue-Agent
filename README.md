@@ -71,11 +71,11 @@ If a customer doesn't answer the one reminder, the chat goes to staff and their 
 | 50 chats written by a different AI | 37 | **48** |
 | 79 chats we wrote but kept unseen until our fixes were done | 75 | **79** |
 
-All three were run on 28 December 2026 with the current version.
+The 300 sample chats were last run on 28 December 2026. The other two were run again on 29 December, after small fixes to our own code.
 
 - In the latest runs, no reply promised money and no private detail reached the AI.
 - When the app was killed in the middle of a booking, the parcel was still booked only once.
-- All 772 automated tests pass.
+- All 778 automated tests pass.
 - The AI costs about Rs 0.13 per rescued parcel. The client's limit is Rs 10.
 
 Details: [test results](docs/test_results.md) and [mistakes we found and fixed](docs/to_fix.md).

@@ -328,7 +328,7 @@ def test_numbers_for_today_and_the_week(desk, start, sessions):
 def test_every_reason_has_a_next_step():
     import app.agent, app.decide, app.messaging, app.save_plan, app.staff_summary as s
     from app.understand.llm import Intent, Question
-    assert set(Intent.__args__) == set(s.INTENTS) and set(Question.__args__) == set(s.QUESTIONS)
+    assert set(Intent.__args__) == set(s.INTENTS) and {*Question.__args__, "returns"} == set(s.QUESTIONS)  # our own code spots "returns"
     for reason in (app.decide.ANGRY, app.decide.TOO_FAR, app.decide.NOT_SERVED, app.agent.QUESTION, app.agent.NOTE,
                    app.agent.UNREADABLE, app.messaging.NO_REPLY, "Customer wants to change a confirmed plan", *s.URGENT):
         assert s.next_step(reason) != "Read the chat and decide."

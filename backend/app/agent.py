@@ -25,7 +25,7 @@ from .understand.language import in_unsupported_script, next_language, script_of
 from .understand.llm import QUESTION_MEANING, BackupReader, Form, GeminiReader, LlmFailed, resolve_day
 from .understand.masking import mask
 from .understand.simple import read_simple
-from .understand.spot import (asks_what_is_the_matter, asks_who, asks_why_we_write, has_no_landmark, introduced_name, is_someone_else, only_a_name, only_says_bye,
+from .understand.spot import (asks_about_returns, asks_what_is_the_matter, asks_who, asks_why_we_write, has_no_landmark, introduced_name, is_in_a_hurry, is_someone_else, only_a_name, only_says_bye, only_says_they_have_a_question,
                               prefers_cash, wants_money, wants_other_product, wants_our_help)
 from .understand.stop import find_stop
 from .understand.words import ADDRESS_WORDS, AREA_WORDS, LANDMARK_WORDS
@@ -206,6 +206,8 @@ class Agent:
         if "want_human" in form.intents:
             flag_for_staff(db, chat, "Customer asked for a person")
             return [text["person"]]
+        if only_says_they_have_a_question(message.text):
+            return [text_for["ask_away"]]  # nothing to look up yet, and nothing for staff
         claims = [reason for intent, reason in CLAIMS.items() if intent in form.intents]
         for reason in claims:  # only the team can check these
             flag_for_staff(db, chat, reason)
@@ -300,7 +302,8 @@ class Agent:
         decision = Decider(form, parts, asked, draft, ndr, chat.language, now,
                            self.check_pincode, self._ops_contact, chat.agreed,
                            SETTLED[chat.tms_state], asks_more, wants_change, change_open, use_old, says_yes,
-                           message.understood.get("choices")).run()
+                           message.understood.get("choices"),
+                           form.intents == ["confused"] and is_in_a_hurry(message.text)).run()
         chat.asked, chat.draft = decision.asked, decision.draft
         message.understood = {**message.understood, "we_replied": _what_we_said(decision, now)}
         if decision.cooperating:
@@ -486,6 +489,14 @@ def _tidy(form: Form, text: str, asked: str) -> Form:
         intents = ["question", *(i for i in intents if i not in ("question", "frustrated", "are_you_there", "unclear"))]
         reasons = ["which_order", "when_delivery" if asked == "agreed" else "why_failed"]
         changes["questions"] = [*reasons, *(q for q in form.questions if q not in (*reasons, "why_failed", "other"))]
+    if asks_about_returns(text) and not {"abuse", "opt_out"} & set(intents):
+        # At "Shall I confirm?" a question about returning must never count as a yes to the return
+        intents = ["question", *(i for i in intents if i not in ("question", "unclear", "cannot_do", "yes")
+                                 and not (asked == "confirm" and i == "return_parcel"))]
+        changes["questions"] = ["returns", *(q for q in form.questions if q != "other")]
+    if (is_in_a_hurry(text) and not set(changes.get("questions", form.questions)) - {"other"}
+            and set(intents) <= {"frustrated", "unclear", "question", "confused", "are_you_there", "off_topic", "explains", "not_now"}):
+        intents, changes["questions"] = ["confused"], []  # the short version, not an apology
     if "want_human" in intents and wants_our_help(text):
         intents = ["are_you_there" if i == "want_human" else i for i in intents]
     if asked == "confirm" and only_says_bye(text):

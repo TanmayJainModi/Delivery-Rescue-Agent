@@ -1,7 +1,7 @@
 /* From docs/test_results.md. Change both together. */
 const TESTS = [
   { name: "The client's sample chats", now: 300, all: 300 },
-  { name: "Harder chats we wrote ourselves", now: 302, all: 302 },
+  { name: "Harder chats we wrote ourselves", now: 308, all: 308 },
 ];
 
 /** What our tests show. */

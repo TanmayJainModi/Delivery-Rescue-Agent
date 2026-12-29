@@ -497,3 +497,28 @@ def test_a_yes_with_another_street_is_a_correction():
     assert read.intents == ["fix_address"] and read.address == ["ADDRESS_1"]
     same = {**draft, "line1": "10 Hill Road"}
     assert _repeats_another_address(form(intents=["yes"]), parts, "", "confirm", same).intents == ["yes"]
+
+
+def test_tell_me_fast_gets_one_short_line_and_the_question(agent, reader, chat, sessions):
+    reader.next = form(intents=["frustrated"])
+    reply = agent.handle(chat, "tell me fast")[0]
+    assert reply.startswith("We couldn't deliver your") and "I need your house number" in reply and "haven't been much help" not in reply
+    assert not load(sessions, chat).staff_flag
+
+
+def test_a_question_about_returning_is_never_a_yes_to_the_return(agent, reader, chat, tms, sessions):
+    reader.next = form(intents=["return_parcel"])
+    agent.handle(chat, "return it")
+    for intents in (["yes"], ["return_parcel"], ["question"]):
+        reader.next = form(intents=intents, questions=["other"])
+        assert "After delivery I can't arrange a return here" in agent.handle(chat, "what is the process for returning it?")[0]
+    assert tms.shipment("A0")["timeline"] == [] and not load(sessions, chat).staff_flag
+    reader.next = form(intents=["yes"])
+    agent.handle(chat, "yes")
+    assert tms.shipment("A0")["timeline"] == ["rto"]
+
+
+def test_one_thing_to_ask_waits_for_the_question(agent, reader, chat, sessions):
+    reader.next = form(intents=["question"], questions=["other"])
+    assert agent.handle(chat, "tell me one thing") == ["Sure, what would you like to know?"]
+    assert not load(sessions, chat).staff_flag

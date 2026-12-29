@@ -19,6 +19,7 @@ REPLIES = {
         "when_delivery": "A new delivery hasn't been booked yet.",
         "delivery_planned": "Your delivery is planned for {day}, {slot}.",
         "who_are_you": "I'm Dellivery's automated assistant, here to help with this delivery.",
+        "returns": "If you don't want it, I can return it now, before it's delivered. It goes back to {brand}, and you don't need to do anything. After delivery I can't arrange a return here, so please ask {brand}.",
         "other": "Sorry, I don't have that information, so I've asked our team. They will reply here.",
         "other_again": "I've passed that to our team too. They will reply here.",
         "person": "Sure, I've asked a team member to help. They will reply here.",
@@ -38,6 +39,7 @@ REPLIES = {
         "when_delivery": "नई डिलीवरी अभी बुक नहीं हुई है।",
         "delivery_planned": "आपकी डिलीवरी {day}, {slot} को तय है।",
         "who_are_you": "मैं Dellivery का ऑटोमेटेड असिस्टेंट हूँ और इस डिलीवरी में आपकी मदद के लिए हूँ।",
+        "returns": "अगर आपको यह नहीं चाहिए, तो मैं इसे डिलीवरी से पहले अभी वापस भेज सकता हूँ। यह {brand} के पास लौट जाएगा और आपको कुछ नहीं करना होगा। डिलीवरी के बाद मैं यहाँ से रिटर्न नहीं करा सकता, इसलिए कृपया {brand} से पूछें।",
         "other": "माफ़ कीजिए, मेरे पास यह जानकारी नहीं है, इसलिए मैंने हमारी टीम से पूछा है। वे यहीं जवाब देंगे।",
         "other_again": "यह भी मैंने हमारी टीम को बता दिया है। वे यहीं जवाब देंगे।",
         "person": "ठीक है, मैंने हमारी टीम से मदद के लिए कहा है। वे यहीं जवाब देंगे।",
@@ -55,6 +57,7 @@ REPLIES = {
         "when_delivery": "Nayi delivery abhi book nahi hui hai.",
         "delivery_planned": "Aapki delivery {day}, {slot} ko tay hai.",
         "who_are_you": "Main Dellivery ka automated assistant hoon, aur is delivery mein aapki madad ke liye hoon.",
+        "returns": "Agar aapko yeh nahi chahiye, toh main ise delivery se pehle abhi return kar sakta hoon. Yeh {brand} ke paas wapas jayega aur aapko kuch nahi karna hoga. Delivery ke baad main yahan se return nahi kara sakta, isliye please {brand} se poochiye.",
         "other": "Sorry, mere paas yeh jaankari nahi hai, isliye maine hamari team se poocha hai. Woh yahin reply karenge.",
         "other_again": "Yeh bhi maine hamari team ko bata diya hai. Woh yahin reply karenge.",
         "person": "Theek hai, maine hamari team se madad ke liye kaha hai. Woh yahin reply karenge.",
@@ -72,6 +75,7 @@ REPLIES = {
         "when_delivery": "புதிய டெலிவரி இன்னும் பதிவு செய்யப்படவில்லை.",
         "delivery_planned": "உங்கள் டெலிவரி {day}, {slot} திட்டமிடப்பட்டுள்ளது.",
         "who_are_you": "நான் Dellivery-யின் தானியங்கி உதவியாளர். இந்த டெலிவரிக்கு உதவ இருக்கிறேன்.",
+        "returns": "உங்களுக்கு இது வேண்டாமென்றால், டெலிவரிக்கு முன் இப்போதே என்னால் திருப்பி அனுப்ப முடியும். அது {brand}-க்குத் திரும்பிச் செல்லும், நீங்கள் எதுவும் செய்ய வேண்டியதில்லை. டெலிவரிக்குப் பிறகு என்னால் இங்கே ரிட்டர்ன் செய்ய முடியாது, {brand}-யிடம் கேளுங்கள்.",
         "other": "மன்னிக்கவும், அந்தத் தகவல் என்னிடம் இல்லை, அதனால் எங்கள் குழுவிடம் கேட்டுள்ளேன். அவர்கள் இங்கேயே பதில் அளிப்பார்கள்.",
         "other_again": "இதையும் எங்கள் குழுவிடம் சொல்லியுள்ளேன். அவர்கள் இங்கேயே பதில் அளிப்பார்கள்.",
         "person": "சரி, எங்கள் குழுவில் ஒருவரிடம் உதவி கேட்டுள்ளேன். அவர் இங்கேயே பதிலளிப்பார்.",
@@ -89,6 +93,7 @@ REPLIES = {
         "when_delivery": "Pudhu delivery innum book aagala.",
         "delivery_planned": "Unga delivery {day}, {slot} plan panniyirukku.",
         "who_are_you": "Naan Dellivery-oda automated assistant, indha delivery-ku help panna irukken.",
+        "returns": "Ungalukku idhu vendaam-na, delivery-ku munnaadi ippove naan return panna mudiyum. Adhu {brand}-kku thirumba pogum, neenga edhuvum panna vendaam. Delivery-ku apram ennaala inga return panna mudiyadhu, {brand} kitta kelunga.",
         "other": "Sorry, andha details en kitta illa, adhanaala enga team kitta kettirukken. Avanga ingaye reply pannuvaanga.",
         "other_again": "Idhayum enga team kitta sollirukken. Avanga ingaye reply pannuvaanga.",
         "person": "Seri, enga team-la oruthar kitta help kettirukken. Avanga ingaye reply pannuvaanga.",
@@ -115,7 +120,7 @@ def answer(question: str, ndr: Ndr, language: str, agreed: dict | None = None) -
     amount = f"{ndr.cod_amount:,.2f}".removesuffix(".00")
     saved = ndr.address or {}
     return text[question].format(
-        order=order_name(ndr), amount=f"₹{amount}", awb=ndr.awb,
+        brand=ndr.brand, order=order_name(ndr), amount=f"₹{amount}", awb=ndr.awb,
         when=as_utc(ndr.attempted_at).astimezone(IST).strftime("%d-%m-%Y, %I:%M %p"),
         address=", ".join(str(saved[k]) for k in ("line1", "landmark", "city", "pincode") if saved.get(k)),
     )

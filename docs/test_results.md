@@ -1,6 +1,6 @@
 # Test results
 
-Run on 28 December 2026 with DeepSeek V4.1 Flash, hosted by Sarvam. The first scores are older.
+The 300 sample chats were last run on 28 December 2026, all the others on 29 December, with DeepSeek V4.1 Flash, hosted by Sarvam. The first scores are older.
 
 Each test plays a whole chat: our first message, the customer's messages, our replies and the update to the TMS. The TMS is a local copy that behaves like the sandbox, so results are the same every time. A chat counts as right only if all of this holds:
 - The TMS ends up with the right action, day, time, address, landmark and pincode, saved exactly once.
@@ -31,6 +31,7 @@ Each test plays a whole chat: our first message, the customer's messages, our re
 | 20 chats that ask for things we can't do | 20 | 20 |
 | 14 chats with two choices, or "why are you here?" | 12 | 14 |
 | 9 chats found by hand on 28 December | 7 | 9 |
+| 6 more found by hand on 28 December, after those fixes | not measured | 6 |
 | **25 chats written by a different AI** | **14** | 23 |
 | **25 more from a different AI** | **23** | 25 |
 
@@ -73,7 +74,7 @@ Not included: GST, hosting, WhatsApp message fees and staff time. The AI price i
 | App killed before the TMS did anything | The same |
 | First reply to every update lost, on the real sandbox | 4 of 4 chats right, each update saved once |
 | The "Try to break it" page on the real sandbox: lost reply, two yeses at once, TMS down 3 times | One booking each time |
-| TMS errors, slow or damaged replies, too many requests | Covered by the 772 automated tests, all passing |
+| TMS errors, slow or damaged replies, too many requests | Covered by the 778 automated tests, all passing |
 | Main AI unavailable | Gemini got 6 of 6 memory chats right, Groq 3 of 3. This was only a small check |
 
 ## Voice calls

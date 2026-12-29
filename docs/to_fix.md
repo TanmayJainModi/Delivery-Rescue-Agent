@@ -189,16 +189,25 @@ Found on 28 December 2026, 2:17 to 2:21 pm.
 - [x] **"wht is the matter? tell me fast"** got two apologies and no answer. Now: which order it is and why the delivery failed, then the plan again.
 - [x] **"First of all I'm divya"**, when the parcel is Meera's, got "I can only help with this delivery". Now: "This message is for Meera. If that's not you, please tell me", then our question.
 
-## To fix: "tell me fast" gets an apology
+## Fixed: "tell me fast" gets an apology
 
 Found on 28 December 2026, 5:13 pm, in a practice chat.
 
-- [ ] **A customer in a hurry is treated as unhappy with us.**
+- [x] **A customer in a hurry is treated as unhappy with us.**
   - We had just said who we are, which order it is and why it failed, and asked for a day and time.
   - Customer: "tell me fast"
   - Agent said: "Sorry, I haven't been much help. Tell me what you need, or write "person" and our team will answer here."
   - Should: say it in one short line and ask again: "Your Wakefit Kurta order couldn't be delivered. Which day should we come, and morning, afternoon or evening?"
   - Causes: the message was labelled `frustrated`, and the reply for that label leaves out our open question, so the customer doesn't know what to do next.
+
+**How it was fixed:** our own code recognises "tell me fast" and similar words, and gives the short line with our question. An unhappy customer still gets the apology, now followed by our question.
+
+## Fixed: questions about returning
+
+Found on 28 December 2026, 5:17 pm, in practice chat DLVSECD200E9.
+
+- [x] **"acha ek baat batao" (tell me one thing)** got "I don't have that information" and went to staff, before the customer had asked anything. Now: "Ji, poochiye. Aap kya jaanna chahte hain?"
+- [x] **"what if I have to return it" and "what is the process for returning it"** went to staff. Now the agent explains: before delivery it can send the parcel back, and the customer needs to do nothing. After delivery it can't arrange a return, so they should ask the brand. The client's documents don't say how returns work after delivery.
 
 ## Last check
 
